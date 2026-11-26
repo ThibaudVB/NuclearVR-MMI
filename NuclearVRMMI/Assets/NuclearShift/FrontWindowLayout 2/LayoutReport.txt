@@ -1,0 +1,3 @@
+Front (+Z): exterior through original main observation bay; right (+X): enclosed reactor hall, core at (12,0,2). Left (-X): maintenance.
+Incandescent reactor is a static emissive visual only: no simulation, animation or interaction logic.
+Original Outdoor scene backed up before changes. Rig, XR scripts and project settings preserved. Imported meshes reused.

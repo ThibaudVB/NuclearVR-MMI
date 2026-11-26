@@ -1,2 +1,15 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Preserve imported model and media bytes on every platform.
+*.fbx -text
+*.glb -text
+*.png -text
+*.jpg -text
+*.jpeg -text
+*.exr -text
+*.ttf -text
+*.otf -text
+*.wav -text
+*.mp3 -text
+*.mp4 -text

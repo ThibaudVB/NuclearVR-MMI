@@ -1,0 +1,32 @@
+Imported edition — every visible mesh is an existing Kenney model. No custom geometry.
+CC0 licenses retained in ThirdParty.
+https://kenney.nl/assets/space-station-kit
+https://kenney.nl/assets/space-kit
+Assets/NuclearShift/ThirdParty/KenneySpace/Models/desk_computer.fbx
+Assets/NuclearShift/ThirdParty/KenneySpace/Models/machine_barrelLarge.fbx
+Assets/NuclearShift/ThirdParty/KenneySpace/Models/machine_generatorLarge.fbx
+Assets/NuclearShift/ThirdParty/KenneySpaceStation/Models/balcony-floor.fbx
+Assets/NuclearShift/ThirdParty/KenneySpaceStation/Models/balcony-rail.fbx
+Assets/NuclearShift/ThirdParty/KenneySpaceStation/Models/chair-armrest.fbx
+Assets/NuclearShift/ThirdParty/KenneySpaceStation/Models/computer-screen.fbx
+Assets/NuclearShift/ThirdParty/KenneySpaceStation/Models/computer-system.fbx
+Assets/NuclearShift/ThirdParty/KenneySpaceStation/Models/computer-wide.fbx
+Assets/NuclearShift/ThirdParty/KenneySpaceStation/Models/container-wide.fbx
+Assets/NuclearShift/ThirdParty/KenneySpaceStation/Models/display-wall.fbx
+Assets/NuclearShift/ThirdParty/KenneySpaceStation/Models/display-wall-wide.fbx
+Assets/NuclearShift/ThirdParty/KenneySpaceStation/Models/floor.fbx
+Assets/NuclearShift/ThirdParty/KenneySpaceStation/Models/floor-detail.fbx
+Assets/NuclearShift/ThirdParty/KenneySpaceStation/Models/floor-panel.fbx
+Assets/NuclearShift/ThirdParty/KenneySpaceStation/Models/pipe.fbx
+Assets/NuclearShift/ThirdParty/KenneySpaceStation/Models/pipe-bend.fbx
+Assets/NuclearShift/ThirdParty/KenneySpaceStation/Models/table.fbx
+Assets/NuclearShift/ThirdParty/KenneySpaceStation/Models/table-large.fbx
+Assets/NuclearShift/ThirdParty/KenneySpaceStation/Models/wall.fbx
+Assets/NuclearShift/ThirdParty/KenneySpaceStation/Models/wall-banner.fbx
+Assets/NuclearShift/ThirdParty/KenneySpaceStation/Models/wall-door.fbx
+Assets/NuclearShift/ThirdParty/KenneySpaceStation/Models/wall-switch.fbx
+Assets/NuclearShift/ThirdParty/KenneySpaceStation/Models/wall-window-frame.fbx
+Triangles: 16436
+Bake lighting before use. Quest profiling pending. Containment vessel repurposes machine_barrelLarge; not a dedicated reactor model.
+
+DELIVERY: Unity 6000.4.0f1 compilation, capsule circulation checks, UV generation and lighting bake passed. Room screenshots inspected. Baked lighting included. No Quest device measurements.

@@ -1,0 +1,27 @@
+COMFORT REVISION: environment scaled to 0.9; console height approximately 0.846m. 11 added decorative texts removed. Lighting rebaked. XR rig and locomotion settings unchanged. On-headset comfort verification pending.
+
+LAYOUT REVISION: front observation bay now faces exterior; enclosed incandescent reactor hall on right (+X); maintenance on left (-X). Static emission only, no gameplay added. Interior lighting rebaked and included. Previous Outdoor scene preserved as NuclearPlant_BeforeLayout.unity.
+
+BASE EXTERIOR REPORT (prior layout details superseded above):
+Blue-sky exterior. Existing interior and XR setup copied unchanged, except one new service exit and one maintenance observation window.
+Outdoor meshes are imported models, no authored geometry.
+Sunlight limited to exterior layer 2; simplified physical colliders remain on layer 0. No realtime shadows. Existing interior lightmaps reused.
+Sources (CC0):
+https://kenney.nl/assets/city-kit-industrial
+https://www.innerscene.com/tools/library/3d-parts/nuclear-power-plant-site-with-two-cooling-towers-a866e863
+
+Used models:
+Assets/NuclearShift/ThirdParty/Exterior/NuclearSite/NuclearSite.fbx
+Assets/NuclearShift/ThirdParty/KenneyIndustrial/Models/building-c.fbx
+Assets/NuclearShift/ThirdParty/KenneyIndustrial/Models/building-f.fbx
+Assets/NuclearShift/ThirdParty/KenneyIndustrial/Models/building-l.fbx
+Assets/NuclearShift/ThirdParty/KenneyIndustrial/Models/detail-tank-large.fbx
+Assets/NuclearShift/ThirdParty/KenneyIndustrial/Models/shipping-container-a.fbx
+Assets/NuclearShift/ThirdParty/KenneySpace/Models/pipe_straight.fbx
+Assets/NuclearShift/ThirdParty/KenneySpace/Models/terrain.fbx
+Assets/NuclearShift/ThirdParty/KenneySpaceStation/Models/floor.fbx
+Assets/NuclearShift/ThirdParty/KenneySpaceStation/Models/wall.fbx
+Assets/NuclearShift/ThirdParty/KenneySpaceStation/Models/wall-door.fbx
+Assets/NuclearShift/ThirdParty/KenneySpaceStation/Models/wall-window-frame.fbx
+Exterior triangles: 56810
+Exit capsule check passed. Quest profiling pending.

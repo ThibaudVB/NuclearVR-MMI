@@ -1,0 +1,37 @@
+# Unity-generated folders
+**/[Ll]ibrary/
+**/[Tt]emp/
+**/[Oo]bj/
+**/[Ll]ogs/
+**/UserSettings/
+**/[Bb]uild/
+**/[Bb]uilds/
+**/MemoryCaptures/
+**/Recordings/
+**/*_BackUpThisFolder_ButDontShipItWithYourGame/
+**/*_BurstDebugInformation_DoNotShip/
+# IDE and local files
+**/.vs/
+**/.idea/
+**/.vscode/
+**/*.csproj
+**/*.sln
+**/*.slnx
+**/*.user
+**/*.suo
+**/*.pidb
+**/*.booproj
+**/*.opendb
+**/*.VC.db
+**/.DS_Store
+# Build outputs and crash reports
+**/*.apk
+**/*.aab
+**/sysinfo.txt
+**/crash-report*
+# Local credentials
+**/.env
+**/.env.*
+**/.aws/
+**/.utmp/
+**/mono_crash.*

@@ -1,0 +1,4 @@
+Source: https://tevy.dev/models/cooling-tower
+License declared by publisher: CC0 1.0 Universal
+https://creativecommons.org/publicdomain/zero/1.0/
+Downloaded 2026-11-25. FBX converted from supplied GLB with Blender, no modeled geometry added.

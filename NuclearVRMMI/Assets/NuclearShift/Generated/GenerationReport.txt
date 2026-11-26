@@ -1,0 +1,40 @@
+NUCLEAR SHIFT / ENVIRONMENT GENERATION
+Scene: Assets/NuclearShift/Generated/NuclearPlant.unity
+Source XR setup: Assets/Scenes/BasicScene.unity (copied, not edited)
+No gameplay or interaction scripts added. Build settings and XR settings unchanged.
+Operator origin: (0,0,0), looking +Z. Control 8x6m; reactor 12x12m; maintenance 8x6m.
+Connections: control south (0,-3); maintenance south (10,-3); reactor southwest (-5,3).
+Ground-level walkways; observation bay is collision-only glazing.
+Mesh renderers: 544; mesh triangles (instances included): 16950; distinct materials: 17
+These are content counts, NOT measured draw calls or Quest performance. Static batching enabled on architecture.
+Baked lights require Generate Lighting. Unlit displays remain readable before bake; ambient fill is a preview.
+
+USED ASSETS
+Assets/Samples/XR Interaction Toolkit/3.4.1/Starter Assets/DemoAssets/Models/PushButton.fbx
+Assets/Scenes/BasicScene.unity
+Assets/VRTemplateAssets/Fonts/Inter/Inter-Regular SDF.asset
+Assets/VRTemplateAssets/Materials/Environment/Concrete Grey.mat
+
+MISSING / PLACEHOLDERS
+Console: import a stylized low-poly model; reserved bounds (1.25, 0.93, 0.65) metres.
+ElectricalCabinet: import a stylized low-poly model; reserved bounds (0.80, 2.20, 1.00) metres.
+Generator: import a stylized low-poly model; reserved bounds (1.80, 1.40, 1.50) metres.
+IndustrialDoor: import a stylized low-poly model; reserved bounds (2.05, 2.60, 0.30) metres.
+Lever: import a stylized low-poly model; reserved bounds (0.12, 0.18, 0.20) metres.
+LightFixture: import a stylized low-poly model; reserved bounds (1.10, 0.12, 0.26) metres.
+Monitor: import a stylized low-poly model; reserved bounds (0.90, 0.52, 0.10) metres.
+Observation glazing: low-cost URP glass, optional; currently invisible collider + mullions.
+Potentiometer: import a stylized low-poly model; reserved bounds (0.09, 0.07, 0.09) metres.
+Reactor: import a stylized low-poly model; reserved bounds (3.60, 4.70, 3.60) metres.
+Shelf: import a stylized low-poly model; reserved bounds (1.20, 2.00, 0.50) metres.
+Toggle: import a stylized low-poly model; reserved bounds (0.08, 0.07, 0.08) metres.
+ToolRack: import a stylized low-poly model; reserved bounds (1.20, 0.80, 0.10) metres.
+WallClock: import a stylized low-poly model; reserved bounds (0.42, 0.42, 0.07) metres.
+Workbench: import a stylized low-poly model; reserved bounds (1.70, 0.85, 0.70) metres.
+
+NEXT
+Bake lighting, inspect colliders and door clearances, profile Quest 3 (CPU/GPU, batches, memory), verify reach seated/standing.
+
+DELIVERY QA
+Unity 6000.4.0f1: compilation, generation, circulation validation and lighting bake succeeded in an isolated project copy.
+Three room previews checked. Baked lighting included (one non-directional 1024 atlas). No Android build or Quest device test.
