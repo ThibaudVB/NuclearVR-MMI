@@ -1,0 +1,13 @@
+NUCLEAR SHIFT - FICTIONAL MANAGEMENT PROTOTYPE
+Start with the white QUART button (Enter). Survive 300 s and deliver at least 75% of requested energy.
+Levers: reactor power, pump cooling, turbine load. Higher reactor power raises heat; pumps remove heat if water and electricity are available; turbine load determines generation and relieves pressure. Overproduction beyond 125% of demand damages integrity.
+Buttons: diesel backup (8 s startup), repair (18 s, 3 spare parts), emergency water injection (12 points, 30 total), SCRAM (latched until next shift). SCRAM stops generation gradually and retains residual heat.
+Incidents: switchboard fault at 55 s; coolant leak at 125 s; grid outage and diesel fault at 205 s, grid returns at 245 s. Repair targets switchboard, then leak, then diesel. A repaired diesel still needs a start command. Battery lasts about 33 s and supports only 35% pump flow.
+Loss: integrity 0%, or temperature >=1050 C / pressure >=175 bar for 8 cumulative seconds (exposure recovers at twice real time below both thresholds). Warning at 780 C / 145 bar, critical at 900 C / 160 bar.
+Safe shutdown: survive with SCRAM or insufficient delivery. Production victory: survive without SCRAM, delivery >=75%. White button allows replay only after a result.
+Visuals: numeric values and units, bars/needles, green OK / amber WARNING / red CRITICAL, plus text instructions. Right technical bay shows actual fault states and is sealed from the player. Only the front looks outdoors; the right glass is an internal partition.
+Desktop fallback: Enter start/replay; 1/2 power; 3/4 cooling; 5/6 turbine; G diesel; R repair; I inject; E SCRAM. Mouse click button / vertical drag lever when no HMD is active.
+VR: select and move a lever with controller or hand grab; press buttons with ray selection or finger poke. Existing XR rig is reused. Device reach/comfort still needs headset testing.
+This is a simplified fictional game model, not an engineering or safety training simulator.
+
+Backup: Assets/NuclearShift/Outdoor/NuclearPlant_BeforeManagement 5.unity

@@ -1,0 +1,7 @@
+Elevated observation deck at 72 m. Existing full-site model centered 240 m ahead.
+180 degree console, six sloped brass/enamel sectors, open rear access. Inner radius 0.78 m; outer radius 1.5 m; surface 0.71-0.88 m.
+Panoramic front bay, physical window barriers, deck floor and closed room boundaries. Existing XR components and tracking configuration retained; origin moved to deck.
+Instruments are visual mockups, without live data or new gameplay. No decorative text.
+Previous scene backed up at: Assets/NuclearShift/Outdoor/NuclearPlant_BeforeOverview 2.unity
+Validation: spawn and rear circulation clear; floor present; window boundaries present; full-site bounds visible in the overview camera.
+Previews rendered by Unity. Headset comfort, hand reach, and Quest performance still need device validation.

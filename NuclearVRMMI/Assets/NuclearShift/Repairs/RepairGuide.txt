@@ -1,0 +1,14 @@
+NUCLEAR SHIFT — TENIR JUSQU'À L'AUBE
+PRÊT : quart de nuit de 5 minutes (23 h → 6 h 30). Les pannes arrivent une par une, dans un ordre aléatoire, de plus en plus vite. Aucun compteur de réparations n'est affiché : seul compte le CŒUR.
+CŒUR : chaque seconde où une panne reste ouverte le chauffe ; une panne non traitée à temps le fait bondir (+20 à +28 %). Une réparation le refroidit (-12 %). À 100 % : FUSION — la centrale explose, écran de fin.
+Difficulté : délai par panne 24 s puis -8,5 % à chaque panne (minimum 9 s), pauses et alertes plus courtes, maintien plus court mais levier qui dérive tout seul en fin de nuit, chauffe plus rapide.
+SCRAM : tourner les 2 clés. Une seule fois par nuit : -40 % de cœur et 8 s sans chauffe.
+Victoire : atteindre l'aube sans fusion.
+TUTORIEL : les cinq ateliers sans chronomètre ni chauffe.
+1. PUISSANCE : saisir le levier, le tenir entre 45 et 60 %.
+2. POMPES : bouton vert SECOURS, puis couper P1 (garder P2 et P3). Une erreur remet la séquence à zéro.
+3. FUSIBLE : saisir la couleur demandée, relâcher dans le logement éclairé.
+4. CAPTEURS : deux cadrans indiquent 120 °C, le faux 185 °C ; appuyer sur le bouton correspondant.
+5. VANNE : saisir et tourner la roue ; garder la pression dans le vert.
+Son : chaque poste en panne émet son propre bruit (vapeur, grésillement, pompe, surcharge, bips) — écouter pour le trouver. Le klaxon revient tant que l'alarme n'est pas acquittée (bouton orange). Battements de cœur au-delà de 55 %, sirène au-delà de 72 %, compteur Geiger qui s'emballe.
+PC : Entrée jouer, T tutoriel, 1/2 levier, Q/W/E interrupteurs P1/P2/P3, G secours pompes, A/S/D capteurs, flèches gauche/droite vanne, Espace acquitter l'alarme, K les deux clés (SCRAM). Souris : cliquer boutons, tirer levier/roue verticalement, cliquer fusible puis logement.

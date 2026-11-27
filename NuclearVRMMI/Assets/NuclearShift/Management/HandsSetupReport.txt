@@ -1,0 +1,5 @@
+Active XR rig: tracked left/right hand visuals, finger poke and pinch near/far interactors with controller fallback.
+Old controller-only rig disabled. Hand Tracking and Meta Hand Tracking Aim enabled for Standalone and Android.
+Launch button moved inside reach, increased to 28 x 18 cm; live countdown and live hand-data status added.
+Desktop mouse fallback is allowed in Unity while Quest Link is connected.
+Backup: Assets/NuclearShift/Outdoor/NuclearPlant_BeforeHands.unity

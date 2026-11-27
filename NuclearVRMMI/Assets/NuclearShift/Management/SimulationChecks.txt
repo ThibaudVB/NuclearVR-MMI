@@ -1,0 +1,5 @@
+PASS: unattended faults cause containment failure at 132,6 s.
+PASS: managed shift survives, delivers 87,0 %, integrity 99,6 %.
+PASS: SCRAM latches, retains heat, and ends as safe shutdown rather than production victory.
+PASS: fixed-step timing, fault scheduling, diesel startup delay and live-reset guard.
+PASS: replay clears faults, resources and latches; all sampled resource bounds hold.

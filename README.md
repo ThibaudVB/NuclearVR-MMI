@@ -17,3 +17,7 @@ Pour le build : menu **Nuclear Shift > Use NuclearPlant for builds**, puis véri
 Les dossiers Library, Temp, Logs, les fichiers IDE et les APK ne sont pas versionnés. Unity les régénère localement. Les assets, métadonnées, lightmaps, packages et paramètres du projet sont inclus.
 
 Documentation : [extérieur et utilisation](Docs/NuclearPlantOutdoor.md), [assets importés et licences](Docs/NuclearPlantImported.md). Les licences des modèles tiers sont conservées dans Assets/NuclearShift/ThirdParty.
+
+## Nettoyage (26/11/2026)
+
+Les 29 scènes de sauvegarde `NuclearPlant_Before*` et les anciennes cartes `Generated/` et `Imported/` (scènes + lightmaps) ont été déplacées hors du dépôt, dans `Documents/NuclearVR-MMI_Archive_2026-11-26`. Les prefabs et matériaux de ces dossiers restent en place : la scène active les utilise. Le menu **Nuclear Shift > Clean unused legacy rooms** retire de la scène active les salles désactivées (`Environment_HumanScale`, `Overview_CommandDeck`, `Legacy_ControllerRig_Disabled`) et écrit un rapport dans `Logs/NuclearShiftCleanupReport.txt`.

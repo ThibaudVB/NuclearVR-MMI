@@ -1,0 +1,2 @@
+27 assertions passed: five tasks, incorrect inputs, hold/reset, progression, victory, failures, tutorial, replay, mapped pump procedure, passive drift and safe shutdown.
+PASS: active map, five stations, start/tutorial, one power lever, one valve, one flow slider, four fuses, one socket, all XR colliders, spawn floor.

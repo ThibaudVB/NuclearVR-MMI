@@ -1,0 +1,32 @@
+27 assertions passed: five tasks, incorrect inputs, hold/reset, progression, victory, failures, tutorial, replay, mapped pump procedure, passive drift and safe shutdown.
+PASS: Repair controller exists
+PASS: Five stations, live power/pressure values and four grabbable fuses wired
+PASS: Real poke trajectory launches integrated PRÊT button
+PASS: Real Update advances visible five minute countdown
+PASS: Selected lever responds to hand movement
+PASS: Lever gauge hold solves incident
+PASS: Physical pump controls execute binder order
+PASS: Socket rejects wrong color and accepts correct fuse
+PASS: Releasing correct fuse inside actual socket repairs power
+PASS: Sensor button validates divergent gauge
+PASS: Selected wheel responds to circular hand movement
+PASS: Valve pressure hold solves incident
+PASS: Runtime scene reaches successful shift result
+PASS: Optional tutorial starts after shift
+PASS: Tutorial waits for player without timer penalty
+PASS: PRÊT can skip tutorial and start new shift
+Tracking at test time: subsystem=False left=False right=False.
+Synthetic interactors test hand trajectories; a fresh Quest comfort check remains useful.
+PASS: Flow slider responds to selected hand movement
+PASS: Alarm acknowledgement accepted
+PASS: Grabbing phone receiver silences ringing
+PASS: One key alone cannot shut down plant
+PASS: Both emergency key components produce safe shutdown
+PASS: Additional screens show live values and units
+PASS: Mission monitor has a grab handle
+PASS: Selected mission monitor follows the hand
+PASS: Mission monitor follows wrist rotation
+PASS: Notebook is available
+PASS: Notebook advances to next procedure
+PASS: Notebook returns to previous procedure
+PASS: Notebook follows the selected hand

@@ -1,0 +1,5 @@
+PASS: index-finger trajectory enters real poke hover and passes the surface filter.
+PASS: physical poke selection starts the five minute shift without forcing XRInteractionManager.SelectEnter.
+PASS: real runtime Update advances elapsed time and the visible display reaches 04:59.
+Hand subsystem running: False; tracked left: False; tracked right: False.
+Physical headset hand gestures still need a user check when actual tracking is absent.

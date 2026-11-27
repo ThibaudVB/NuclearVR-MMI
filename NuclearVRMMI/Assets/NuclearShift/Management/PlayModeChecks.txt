@@ -1,0 +1,5 @@
+PASS: XRInteractionManager selection triggers the start command and 18 mm button travel.
+PASS: all three constrained XR levers respond to selected hand movement and update actual setpoints.
+PASS: real bus/coolant faults appear in HUD, proportional gauges, damage panels and visible leak; backup feeds pumps.
+PASS: repair, finite water injection and latched SCRAM execute through XR button selections.
+PASS: unattended loss drives containment result and distant smoke effect in the actual loaded scene.

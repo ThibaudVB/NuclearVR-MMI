@@ -1,0 +1,7 @@
+SOURCE: Centrale_VR.zip / Modeles3D/fbx/salle_demi_cercle.fbx
+Original files preserved in ReferenceImports/CentraleVR.
+Backup: Assets/NuclearShift/Outdoor/NuclearPlant_BeforeClaudeMap 10.unity
+Native FBX geometry retained, control submeshes regrouped around physical pivots. Five screen values and bars update live.
+Sequential repair game: lever precision, backup before P1, colored fuse socket, faulty sensor, pressure valve.
+Additional controls: coolant flow slider, alarm acknowledgement, two emergency keys, grabbable phone receiver.
+Start/tutorial panel integrated at the inner rim. Quest Link hands/controller rig reused.

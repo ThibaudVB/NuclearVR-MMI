@@ -1,0 +1,175 @@
+{
+  "purpose": "Assets fournis par utilisateur, conservés pour intégration après réception de la référence visuelle.",
+  "models": 17,
+  "audio": 4,
+  "assets": [
+    {
+      "name": "Boite_Fusibles.glb",
+      "kind": "Models",
+      "source": "C:\\Users\\Thibaud\\Downloads\\objets\\objets\\Boite_Fusibles.glb",
+      "projectPath": "Assets/NuclearShift/UserAssets/Models/Boite_Fusibles.glb",
+      "bytes": 22888,
+      "sha256": "AD18CB9BBFD90B0B8E5C7E9A29240BF9D60A8FA21B339C38EB383A33260EF7ED"
+    },
+    {
+      "name": "Bouton_Lumineux.glb",
+      "kind": "Models",
+      "source": "C:\\Users\\Thibaud\\Downloads\\objets\\objets\\Bouton_Lumineux.glb",
+      "projectPath": "Assets/NuclearShift/UserAssets/Models/Bouton_Lumineux.glb",
+      "bytes": 10916,
+      "sha256": "9B700744C53D97F6B8EA7EDB7F3AF584A4B53D6CF1F9F3819D83DB6CDBE108AB"
+    },
+    {
+      "name": "Cadran.glb",
+      "kind": "Models",
+      "source": "C:\\Users\\Thibaud\\Downloads\\objets\\objets\\Cadran.glb",
+      "projectPath": "Assets/NuclearShift/UserAssets/Models/Cadran.glb",
+      "bytes": 33732,
+      "sha256": "E9EF32F4867630D70AD0F522F5FB09B591241CC94F184CDB1644511ECCCB3100"
+    },
+    {
+      "name": "Chaise.glb",
+      "kind": "Models",
+      "source": "C:\\Users\\Thibaud\\Downloads\\objets\\objets\\Chaise.glb",
+      "projectPath": "Assets/NuclearShift/UserAssets/Models/Chaise.glb",
+      "bytes": 19536,
+      "sha256": "D90621CF67C1A8AC98E9476551729D07A9FF69FC682C313487CE624D9D27BC8C"
+    },
+    {
+      "name": "Classeur_Procedures.glb",
+      "kind": "Models",
+      "source": "C:\\Users\\Thibaud\\Downloads\\objets\\objets\\Classeur_Procedures.glb",
+      "projectPath": "Assets/NuclearShift/UserAssets/Models/Classeur_Procedures.glb",
+      "bytes": 11912,
+      "sha256": "C0FDA0ACCF4BA21D17BB0F49DD913FA233179684CC05508E9FBC572F0CA358B2"
+    },
+    {
+      "name": "Curseur.glb",
+      "kind": "Models",
+      "source": "C:\\Users\\Thibaud\\Downloads\\objets\\objets\\Curseur.glb",
+      "projectPath": "Assets/NuclearShift/UserAssets/Models/Curseur.glb",
+      "bytes": 10412,
+      "sha256": "01315F29D13E3AD12B9E3A65C99F668D5ECCADA1482E2718FD79B8D40663CABF"
+    },
+    {
+      "name": "Ecran_CRT.glb",
+      "kind": "Models",
+      "source": "C:\\Users\\Thibaud\\Downloads\\objets\\objets\\Ecran_CRT.glb",
+      "projectPath": "Assets/NuclearShift/UserAssets/Models/Ecran_CRT.glb",
+      "bytes": 29940,
+      "sha256": "E46932B6F243ECDAD622B2C3041272135CD22DC5A25682BEB5F5A0C2308A2F91"
+    },
+    {
+      "name": "Gyrophare.glb",
+      "kind": "Models",
+      "source": "C:\\Users\\Thibaud\\Downloads\\objets\\objets\\Gyrophare.glb",
+      "projectPath": "Assets/NuclearShift/UserAssets/Models/Gyrophare.glb",
+      "bytes": 11932,
+      "sha256": "0B0BCC4009D2B9A88C489F050E0F54F2AEC2ECCA6C8BEAC4BD579182A4336E6A"
+    },
+    {
+      "name": "Interrupteur.glb",
+      "kind": "Models",
+      "source": "C:\\Users\\Thibaud\\Downloads\\objets\\objets\\Interrupteur.glb",
+      "projectPath": "Assets/NuclearShift/UserAssets/Models/Interrupteur.glb",
+      "bytes": 11916,
+      "sha256": "05A7A7905FFA3C3062C6A5F72499652927F6A686C4206FC8D75B3C46AD32C7A7"
+    },
+    {
+      "name": "Levier_Puissance.glb",
+      "kind": "Models",
+      "source": "C:\\Users\\Thibaud\\Downloads\\objets\\objets\\Levier_Puissance.glb",
+      "projectPath": "Assets/NuclearShift/UserAssets/Models/Levier_Puissance.glb",
+      "bytes": 14752,
+      "sha256": "69D7CD53723079A77C7A4C1CC94A2DB075B47C2BA7708EC6BEF92573710B0DA7"
+    },
+    {
+      "name": "Molette.glb",
+      "kind": "Models",
+      "source": "C:\\Users\\Thibaud\\Downloads\\objets\\objets\\Molette.glb",
+      "projectPath": "Assets/NuclearShift/UserAssets/Models/Molette.glb",
+      "bytes": 12288,
+      "sha256": "D0AB669C2622D0EFC0AC714C31243B5ACFFEAE2A7CBA3DB2F329433346E6DCDB"
+    },
+    {
+      "name": "Panneau_Urgence_2_Cles.glb",
+      "kind": "Models",
+      "source": "C:\\Users\\Thibaud\\Downloads\\objets\\objets\\Panneau_Urgence_2_Cles.glb",
+      "projectPath": "Assets/NuclearShift/UserAssets/Models/Panneau_Urgence_2_Cles.glb",
+      "bytes": 32120,
+      "sha256": "04A50268EF670FBE04C5056F2BD27C71E30B1CE6FE78F35D991BC8DEC60D7014"
+    },
+    {
+      "name": "Post_It.glb",
+      "kind": "Models",
+      "source": "C:\\Users\\Thibaud\\Downloads\\objets\\objets\\Post_It.glb",
+      "projectPath": "Assets/NuclearShift/UserAssets/Models/Post_It.glb",
+      "bytes": 1212,
+      "sha256": "907A3B07553089D94C80FF40FC5C6D80B446EEA9039D83E4F8A9DB498B7C3BEF"
+    },
+    {
+      "name": "Pupitre_1m80.glb",
+      "kind": "Models",
+      "source": "C:\\Users\\Thibaud\\Downloads\\objets\\objets\\Pupitre_1m80.glb",
+      "projectPath": "Assets/NuclearShift/UserAssets/Models/Pupitre_1m80.glb",
+      "bytes": 6816,
+      "sha256": "714026EBD5C1076BCFD788C9C21F9F23FC5437ED1421E6F0D668BF79CDA5229A"
+    },
+    {
+      "name": "Schema_Lumineux.glb",
+      "kind": "Models",
+      "source": "C:\\Users\\Thibaud\\Downloads\\objets\\objets\\Schema_Lumineux.glb",
+      "projectPath": "Assets/NuclearShift/UserAssets/Models/Schema_Lumineux.glb",
+      "bytes": 30392,
+      "sha256": "6711E81E740769FEF100C60AB7EFA4C93DAF78A4066DCB1D50A86F614979F96E"
+    },
+    {
+      "name": "Telephone_Direction.glb",
+      "kind": "Models",
+      "source": "C:\\Users\\Thibaud\\Downloads\\objets\\objets\\Telephone_Direction.glb",
+      "projectPath": "Assets/NuclearShift/UserAssets/Models/Telephone_Direction.glb",
+      "bytes": 20432,
+      "sha256": "1968351B699383FBFEFCB328C588B52CE63B42808DBA1B487ABED622E3E4807A"
+    },
+    {
+      "name": "Vanne.glb",
+      "kind": "Models",
+      "source": "C:\\Users\\Thibaud\\Downloads\\objets\\objets\\Vanne.glb",
+      "projectPath": "Assets/NuclearShift/UserAssets/Models/Vanne.glb",
+      "bytes": 24456,
+      "sha256": "336955907C631C0F072D2063D4FD6637A60797694D5D8C9AACB0A23CB04065F2"
+    },
+    {
+      "name": "17_arret_urgence.mp3",
+      "kind": "Audio",
+      "source": "C:\\Users\\Thibaud\\Downloads\\SFX Centrale VR\\SFX Centrale VR\\recup\\17_arret_urgence.mp3",
+      "projectPath": "Assets/NuclearShift/UserAssets/Audio/17_arret_urgence.mp3",
+      "bytes": 513024,
+      "sha256": "0DA58A2DA8A09281C40D84CE9F7D264751136F6CAAEAA09320FC0364CED086FF"
+    },
+    {
+      "name": "14_etincelles.mp3",
+      "kind": "Audio",
+      "source": "C:\\Users\\Thibaud\\Downloads\\SFX Centrale VR\\SFX Centrale VR\\recup\\14_etincelles.mp3",
+      "projectPath": "Assets/NuclearShift/UserAssets/Audio/14_etincelles.mp3",
+      "bytes": 150528,
+      "sha256": "88F57584E83C5B5DBEA1B286DD1DE5969BB7B597778D0507F07C96F00AD6FB3D"
+    },
+    {
+      "name": "02_pompe_refroidissement.mp3",
+      "kind": "Audio",
+      "source": "C:\\Users\\Thibaud\\Downloads\\SFX Centrale VR\\SFX Centrale VR\\recup\\02_pompe_refroidissement.mp3",
+      "projectPath": "Assets/NuclearShift/UserAssets/Audio/02_pompe_refroidissement.mp3",
+      "bytes": 2068224,
+      "sha256": "DC865BF8EE131605F4AEFCCEE72C6D6C6E5EF141C4DE58DAE265EA47AC3A9E19"
+    },
+    {
+      "name": "01_ambiance_salle_controle.mp3",
+      "kind": "Audio",
+      "source": "C:\\Users\\Thibaud\\Downloads\\SFX Centrale VR\\SFX Centrale VR\\recup\\01_ambiance_salle_controle.mp3",
+      "projectPath": "Assets/NuclearShift/UserAssets/Audio/01_ambiance_salle_controle.mp3",
+      "bytes": 4641024,
+      "sha256": "F8FB6B4E771E6FC7B3907E1BE4EDD8640161F47AD075068A081AEAEE1887EA15"
+    }
+  ]
+}
