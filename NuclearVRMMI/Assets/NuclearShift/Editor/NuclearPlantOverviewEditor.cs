@@ -22,7 +22,8 @@ namespace NuclearShift.Editor
         static Material dark, floor, bronze, cyan, amber, screen, concrete;
         static int meshIndex;
 
-        [MenuItem("Nuclear Shift/Apply elevated overview and semicircular console")]
+        // Désactivé : ce menu reconstruit ou enregistre NuclearPlant.unity et écraserait la scène stable. Retirer "//" ci-dessous pour le réactiver.
+        // [MenuItem("Nuclear Shift/Apply elevated overview and semicircular console")]
         public static void ApplyMenu()
         {
             if (!EditorApplication.isPlaying && EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) ApplyBatch();

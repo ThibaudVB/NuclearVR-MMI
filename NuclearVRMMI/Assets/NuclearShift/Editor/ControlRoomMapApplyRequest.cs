@@ -4,15 +4,15 @@ namespace NuclearShift.Editor
 {
     // Local opt-in bridge for reproducible scene setup during development.
     [InitializeOnLoad]
-    public static class ClaudeMapApplyRequest
+    public static class ControlRoomMapApplyRequest
     {
-        static ClaudeMapApplyRequest(){EditorApplication.update+=Poll;}
+        static ControlRoomMapApplyRequest(){EditorApplication.update+=Poll;}
         static void Poll()
         {
-            const string path="Temp/ClaudeMapApply.request";
+            const string path="Temp/ControlRoomMapApply.request";
             if(EditorApplication.isCompiling||EditorApplication.isUpdating||EditorApplication.isPlayingOrWillChangePlaymode||!File.Exists(path))return;
             File.Delete(path);
-            ClaudeMapBuilder.Replace();
+            ControlRoomMapBuilder.Replace();
             RepairPlayChecks.Run();
         }
     }

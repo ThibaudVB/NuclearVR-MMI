@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
 namespace NuclearShift.Editor
 {
-    public static partial class ClaudeMapBuilder
+    public static partial class ControlRoomMapBuilder
     {
         static void WireNotebook(Transform frame)
         {

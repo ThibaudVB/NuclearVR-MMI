@@ -4,7 +4,7 @@ using UnityEngine;
 using Object=UnityEngine.Object;
 namespace NuclearShift.Editor
 {
-    public static partial class ClaudeMapBuilder
+    public static partial class ControlRoomMapBuilder
     {
         static readonly List<MeshCollider> surface=new List<MeshCollider>();
         static void PrepareSurface()

@@ -21,7 +21,8 @@ namespace NuclearShift.Editor
         static readonly Dictionary<string,Material> importedMaterials=new Dictionary<string,Material>();
         static readonly HashSet<string> used = new HashSet<string>();
         static readonly Dictionary<string, GameObject> modules = new Dictionary<string, GameObject>();
-        [MenuItem("Nuclear Shift/Build imported edition (Kenney)")]
+        // Désactivé : ce menu reconstruit ou enregistre NuclearPlant.unity et écraserait la scène stable. Retirer "//" ci-dessous pour le réactiver.
+        // [MenuItem("Nuclear Shift/Build imported edition (Kenney)")]
         public static void BuildMenu()
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;

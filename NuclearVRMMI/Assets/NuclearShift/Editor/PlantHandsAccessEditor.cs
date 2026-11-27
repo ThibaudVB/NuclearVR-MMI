@@ -19,7 +19,8 @@ namespace NuclearShift.Editor
     {
         const string HandsPrefab = "Assets/Samples/XR Interaction Toolkit/3.4.1/Hands Interaction Demo/Prefabs/XR Origin Hands (XR Rig).prefab";
         const string Folder = "Assets/NuclearShift/Management";
-        [MenuItem("Nuclear Shift/Fix shift start and enable tracked hands")]
+        // Désactivé : ce menu reconstruit ou enregistre NuclearPlant.unity et écraserait la scène stable. Retirer "//" ci-dessous pour le réactiver.
+        // [MenuItem("Nuclear Shift/Fix shift start and enable tracked hands")]
         public static void ApplyMenu()
         {
             if (EditorApplication.isPlaying) throw new InvalidOperationException("Exit Play mode first.");
@@ -104,7 +105,7 @@ namespace NuclearShift.Editor
             var cap = Box("PressableStartCap", button.transform, new Vector3(0, .03f, -.02f), new Vector3(.28f, .04f, .18f), green);
             var hit = cap.AddComponent<BoxCollider>(); button.cap = cap.transform; button.colliders.Add(hit);
             var filter = button.GetComponent<XRPokeFilter>();
-            filter.pokeCollider = hit; filter.pokeInteractable = button;
+            filter.pokeCollider = hit; filter.pokeInteractable = button.Interactable;
             filter.pokeConfiguration = new PokeThresholdDatumProperty(new PokeThresholdData { pokeDirection = PokeAxis.NegativeY, interactionDepthOffset = .012f, pokeAngleThreshold = 80 });
             var face = TextCard(button.transform, "LargeStartButtonLabel", new Vector3(0, .052f, -.02f), Quaternion.Euler(90, 0, 0), .25f, .14f, 32);
             face.text = "LANCER\n5 MINUTES"; face.color = new Color(.015f, .06f, .025f);

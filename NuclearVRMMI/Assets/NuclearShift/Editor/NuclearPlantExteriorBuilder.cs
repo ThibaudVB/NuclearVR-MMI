@@ -17,7 +17,8 @@ namespace NuclearShift.Editor
         static Material city;
         static readonly Dictionary<string,Material> converted=new Dictionary<string,Material>();
         static readonly HashSet<string> used=new HashSet<string>();
-        [MenuItem("Nuclear Shift/Build blue-sky exterior")]
+        // Désactivé : ce menu reconstruit ou enregistre NuclearPlant.unity et écraserait la scène stable. Retirer "//" ci-dessous pour le réactiver.
+        // [MenuItem("Nuclear Shift/Build blue-sky exterior")]
         public static void BuildMenu() { if(EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())BuildBatch(); }
         public static void BuildBatch()
         {

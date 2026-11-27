@@ -11,7 +11,8 @@ namespace NuclearShift.Editor
     public static class NuclearPlantComfortEditor
     {
         const string ScenePath="Assets/NuclearShift/Outdoor/NuclearPlant.unity";
-        [MenuItem("Nuclear Shift/Apply human scale and remove decorative text")]
+        // Désactivé : ce menu reconstruit ou enregistre NuclearPlant.unity et écraserait la scène stable. Retirer "//" ci-dessous pour le réactiver.
+        // [MenuItem("Nuclear Shift/Apply human scale and remove decorative text")]
         public static void ApplyMenu(){if(EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())ApplyBatch();}
         public static void ApplyBatch()
         {

@@ -50,8 +50,8 @@ namespace NuclearShift.Editor
             var sphere = handObject.AddComponent<SphereCollider>(); sphere.isTrigger = true; sphere.radius = .03f;
             var body = handObject.AddComponent<Rigidbody>(); body.isKinematic = true; body.useGravity = false;
             var hand = handObject.AddComponent<XRDirectInteractor>(); hand.interactionManager = manager;
-            void Select(XRBaseInteractable target) { manager.SelectEnter((IXRSelectInteractor)hand, (IXRSelectInteractable)target); }
-            void Release(XRBaseInteractable target) { manager.SelectExit((IXRSelectInteractor)hand, (IXRSelectInteractable)target); }
+            void Select(Component target) { manager.SelectEnter((IXRSelectInteractor)hand, (IXRSelectInteractable)target.GetComponent<XRBaseInteractable>()); }
+            void Release(Component target) { manager.SelectExit((IXRSelectInteractor)hand, (IXRSelectInteractable)target.GetComponent<XRBaseInteractable>()); }
             try
             {
                 var buttons = game.GetComponentsInChildren<PlantPushButton>();

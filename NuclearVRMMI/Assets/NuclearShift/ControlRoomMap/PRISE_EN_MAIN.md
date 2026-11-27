@@ -1,7 +1,7 @@
 # Nouvelle salle de contrôle
 
 Scène à ouvrir : `Assets/NuclearShift/Outdoor/NuclearPlant.unity`.
-La salle demi-circulaire du ZIP remplace l'ancien environnement actif. La première sauvegarde de l'ancienne carte est `Assets/NuclearShift/Outdoor/NuclearPlant_BeforeClaudeMap.unity`. Les exports et documents reçus sont conservés dans `ReferenceImports/CentraleVR` ; leurs scripts ne sont pas utilisés dans le jeu.
+La salle demi-circulaire du ZIP remplace l'ancien environnement actif. La première sauvegarde de l'ancienne carte est `Assets/NuclearShift/Outdoor/NuclearPlant_BeforeControlRoomMap.unity`. Les exports et documents reçus sont conservés dans `ReferenceImports/CentraleVR` ; leurs scripts ne sont pas utilisés dans le jeu.
 
 ## Jouer
 

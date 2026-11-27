@@ -69,7 +69,7 @@ namespace NuclearShift.Editor
                         float depth = Mathf.Lerp(.17f, .005f, Mathf.Clamp01(frames / 35f));
                         finger.transform.position = button.transform.TransformPoint(new Vector3(0, depth, -.02f));
                         Physics.SyncTransforms();
-                        if (frames > 60) throw new InvalidOperationException("Physical finger poke failed to launch. Hover=" + hovered + ", selected=" + button.isSelected + ", select filters=" + button.selectFilters.count);
+                        if (frames > 60) throw new InvalidOperationException("Physical finger poke failed to launch. Hover=" + hovered + ", selected=" + button.isSelected + ", select filters=" + button.Interactable.selectFilters.count);
                     }
                 }
                 else if (Time.unscaledTime - startedAt > 1.35f)

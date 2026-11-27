@@ -13,7 +13,7 @@ using UnityEngine.XR.Interaction.Toolkit.Interactables;
 using Object=UnityEngine.Object;
 namespace NuclearShift.Editor
 {
-    public static partial class ClaudeMapBuilder
+    public static partial class ControlRoomMapBuilder
     {
         static Transform root,model;
         static PlantGameController plant;
@@ -23,20 +23,21 @@ namespace NuclearShift.Editor
         static TMP_FontAsset font;
         static AudioClip click;
         static Material dark,ivory,ink,lamp,green,amber;
-        [MenuItem("Nuclear Shift/Replace environment with Claude map")]
+        // Désactivé : ce menu reconstruit ou enregistre NuclearPlant.unity et écraserait la scène stable. Retirer "//" ci-dessous pour le réactiver.
+        // [MenuItem("Nuclear Shift/Replace environment with control room map")]
         public static void Replace()
         {
             if(EditorApplication.isPlaying)throw new InvalidOperationException("Exit Play first.");
             var scene=EditorSceneManager.GetActiveScene();
             if(!scene.path.EndsWith("/NuclearPlant.unity"))throw new InvalidOperationException("Open the NuclearPlant scene first.");
             EditorSceneManager.SaveScene(scene);
-            string backup=AssetDatabase.GenerateUniqueAssetPath("Assets/NuclearShift/Outdoor/NuclearPlant_BeforeClaudeMap.unity");
+            string backup=AssetDatabase.GenerateUniqueAssetPath("Assets/NuclearShift/Outdoor/NuclearPlant_BeforeControlRoomMap.unity");
             if(!AssetDatabase.CopyAsset(scene.path,backup))throw new IOException("Backup failed.");
-            var previous=GameObject.Find("Claude_ControlRoom");if(previous!=null)Object.DestroyImmediate(previous);
+            var previous=GameObject.Find("SalleDeControle");if(previous!=null)Object.DestroyImmediate(previous);
             var rig=Object.FindAnyObjectByType<XROrigin>();if(rig==null)throw new InvalidOperationException("Tracked hands rig missing.");
             foreach(var obj in scene.GetRootGameObjects())
                 if(obj!=rig.gameObject&&obj.GetComponent<UnityEngine.XR.Interaction.Toolkit.XRInteractionManager>()==null&&obj.GetComponent<UnityEngine.EventSystems.EventSystem>()==null)obj.SetActive(false);
-            root=new GameObject("Claude_ControlRoom").transform;
+            root=new GameObject("SalleDeControle").transform;
             plant=root.gameObject.AddComponent<PlantGameController>();repairs=root.gameObject.AddComponent<RepairGameController>();systems=root.gameObject.AddComponent<RepairMapSystems>();plant.repairs=repairs;systems.game=repairs;
             repairs.backupProcedure=true;repairs.segmentPowerGauge=true;repairs.Configure();
             repairs.needles=new Transform[5];repairs.gaugeReadouts=new TMP_Text[5];repairs.stationLamps=new Renderer[5];repairs.switchHandles=new Transform[3];repairs.fuses=new RepairFuse[4];
@@ -58,7 +59,7 @@ namespace NuclearShift.Editor
             repairs.Refresh();systems.Refresh();Validate();
             Lightmapping.Clear();EditorSceneManager.MarkSceneDirty(scene);EditorSceneManager.SaveScene(scene);AssetDatabase.SaveAssets();
             File.WriteAllText(Folder+"/Integration.txt","SOURCE: Centrale_VR.zip / Modeles3D/fbx/salle_demi_cercle.fbx\nOriginal files preserved in ReferenceImports/CentraleVR.\nBackup: "+backup+"\nNative FBX geometry retained, control submeshes regrouped around physical pivots. Five screen values and bars update live.\nSequential repair game: lever precision, backup before P1, colored fuse socket, faulty sensor, pressure valve.\nAdditional controls: coolant flow slider, alarm acknowledgement, two emergency keys, grabbable phone receiver.\nStart/tutorial panel integrated at the inner rim. Quest Link hands/controller rig reused.\n");
-            Render();Debug.Log("CLAUDE_MAP_COMPLETE: supplied semicircle replaced old environment; 5 games, all auxiliary controls, live screens, tutorial and tracked hands wired. "+backup);
+            Render();Debug.Log("CONTROLROOM_MAP_COMPLETE: supplied semicircle replaced old environment; 5 games, all auxiliary controls, live screens, tutorial and tracked hands wired. "+backup);
         }
         static void EnsureFolder(string path){if(AssetDatabase.IsValidFolder(path))return;var parent=path.Substring(0,path.LastIndexOf('/'));EnsureFolder(parent);AssetDatabase.CreateFolder(parent,path.Substring(path.LastIndexOf('/')+1));}
         static Transform G(string name,Transform parent,Vector3 pos=default,Quaternion rotation=default){var t=new GameObject(name).transform;t.SetParent(parent,false);t.localPosition=pos;t.localRotation=rotation==default?Quaternion.identity:rotation;return t;}
@@ -70,8 +71,8 @@ namespace NuclearShift.Editor
         {var g=GameObject.CreatePrimitive(PrimitiveType.Cube);g.name=name;g.transform.SetParent(parent,false);g.transform.localPosition=pos;g.transform.localScale=size;g.GetComponent<Renderer>().sharedMaterial=mat;if(!solid)Object.DestroyImmediate(g.GetComponent<Collider>());return g;}
         static BoxCollider MeshBox(MeshRenderer r,float padding=.006f)
         {var c=r.gameObject.AddComponent<BoxCollider>();var b=r.GetComponent<MeshFilter>().sharedMesh.bounds;c.center=b.center;var s=r.transform.lossyScale;c.size=b.size+new Vector3(padding/Mathf.Abs(s.x),padding/Mathf.Abs(s.y),padding/Mathf.Abs(s.z));return c;}
-        static void Poke(XRBaseInteractable interactable,Collider collider,float depth=.004f)
-        {interactable.colliders.Clear();interactable.colliders.Add(collider);var f=interactable.gameObject.AddComponent<XRPokeFilter>();f.pokeInteractable=interactable;f.pokeCollider=collider;f.pokeConfiguration=new PokeThresholdDatumProperty(new PokeThresholdData{pokeDirection=PokeAxis.NegativeY,interactionDepthOffset=depth,pokeAngleThreshold=80});}
+        static void Poke(Component owner,Collider collider,float depth=.004f)
+        {var interactable=owner.GetComponent<XRBaseInteractable>();interactable.colliders.Clear();interactable.colliders.Add(collider);var f=interactable.gameObject.AddComponent<XRPokeFilter>();f.pokeInteractable=interactable;f.pokeCollider=collider;f.pokeConfiguration=new PokeThresholdDatumProperty(new PokeThresholdData{pokeDirection=PokeAxis.NegativeY,interactionDepthOffset=depth,pokeAngleThreshold=80});}
         static Material Material(string name,Color color,bool emissive=false,float metal=0,float smooth=.35f)
         {string path=Folder+"/Materials/"+name+".mat";var m=AssetDatabase.LoadAssetAtPath<Material>(path);if(m==null){m=new Material(Shader.Find("Universal Render Pipeline/Lit"));AssetDatabase.CreateAsset(m,path);}m.SetColor("_BaseColor",color);m.SetFloat("_Metallic",metal);m.SetFloat("_Smoothness",smooth);m.enableInstancing=true;if(emissive){m.EnableKeyword("_EMISSION");m.SetColor("_EmissionColor",color*.7f);}else{m.DisableKeyword("_EMISSION");m.SetColor("_EmissionColor",Color.black);}EditorUtility.SetDirty(m);return m;}
         static void ConvertMaterials()
@@ -118,7 +119,7 @@ namespace NuclearShift.Editor
         static void WireValve()
         {
             var frame=Frame("Vanne_01");var wheel=G("RotatingValveWheel",frame);foreach(int i in Enumerable.Range(1,6))P("Vanne_01",i).transform.SetParent(wheel,true);
-            var valve=frame.gameObject.AddComponent<RepairValve>();valve.game=repairs;valve.wheel=wheel;valve.colliders.Clear();
+            var valve=frame.gameObject.AddComponent<RepairValve>();valve.game=repairs;valve.wheel=wheel;valve.Configure();valve.colliders.Clear();
             // Use the supplied ring's actual orientation; segmented boxes leave its centre open.
             var center=frame.InverseTransformPoint(P("Vanne_01",1).bounds.center);valve.gripCenter=center;
             for(int i=0;i<12;i++){float a=i*30*Mathf.Deg2Rad;var t=G("RimGrip_"+i,wheel,center+new Vector3(Mathf.Cos(a)*.15f,0,Mathf.Sin(a)*.15f),Quaternion.Euler(0,-i*30,0));var col=t.gameObject.AddComponent<BoxCollider>();col.size=new Vector3(.065f,.07f,.10f);valve.colliders.Add(col);}
@@ -190,13 +191,13 @@ namespace NuclearShift.Editor
             Physics.SyncTransforms();if(!Physics.Raycast(new Vector3(0,.2f,-.12f),Vector3.down,out var hit,.5f)||hit.collider.name!="PlayableFloor")throw new InvalidOperationException("Spawn floor missing.");
             File.WriteAllText(Folder+"/Validation.txt",RepairRoundChecks.Run()+"\nPASS: active map, five stations, start/tutorial, one power lever, one valve, one flow slider, four fuses, one socket, all XR colliders, spawn floor.\n");
         }
-        [MenuItem("Nuclear Shift/Render supplied Claude map")]
+        [MenuItem("Nuclear Shift/Render supplied control room map")]
         public static void Render()
         {
             var rig=Object.FindAnyObjectByType<XROrigin>();var rs=rig.GetComponentsInChildren<Renderer>(true);var old=rs.Select(r=>r.forceRenderingOff).ToArray();foreach(var r in rs)r.forceRenderingOff=true;
             File.WriteAllText(Folder+"/RigPose.txt","Origin: "+rig.transform.position+" Camera: "+rig.Camera.transform.position+" Camera local: "+rig.Camera.transform.localPosition+" Floor offset: "+rig.CameraFloorOffsetObject.transform.localPosition+" Origin mode: "+rig.CurrentTrackingOriginMode);
-            var cam=new GameObject("ClaudeMapPreviewCamera").AddComponent<Camera>();cam.nearClipPlane=.025f;cam.farClipPlane=160;cam.aspect=16f/9;cam.fieldOfView=80;cam.clearFlags=CameraClearFlags.SolidColor;cam.backgroundColor=new Color(.008f,.015f,.04f);
-            try{Capture(cam,new Vector3(0,1.65f,-.12f),new Vector3(16,0,0),"Claude_PlayerView.png");Capture(cam,new Vector3(0,2.15f,-1.6f),new Vector3(24,0,0),"Claude_Overview.png");Capture(cam,new Vector3(0,1.65f,-.12f),new Vector3(-8,0,0),"Claude_Exterior.png");Capture(cam,new Vector3(.02f,1.6f,-.18f),new Vector3(27,-50,0),"Claude_LeftControls.png");Capture(cam,new Vector3(-.02f,1.6f,-.18f),new Vector3(27,50,0),"Claude_RightControls.png");}
+            var cam=new GameObject("MapPreviewCamera").AddComponent<Camera>();cam.nearClipPlane=.025f;cam.farClipPlane=160;cam.aspect=16f/9;cam.fieldOfView=80;cam.clearFlags=CameraClearFlags.SolidColor;cam.backgroundColor=new Color(.008f,.015f,.04f);
+            try{Capture(cam,new Vector3(0,1.65f,-.12f),new Vector3(16,0,0),"Capture_PlayerView.png");Capture(cam,new Vector3(0,2.15f,-1.6f),new Vector3(24,0,0),"Capture_Overview.png");Capture(cam,new Vector3(0,1.65f,-.12f),new Vector3(-8,0,0),"Capture_Exterior.png");Capture(cam,new Vector3(.02f,1.6f,-.18f),new Vector3(27,-50,0),"Capture_LeftControls.png");Capture(cam,new Vector3(-.02f,1.6f,-.18f),new Vector3(27,50,0),"Capture_RightControls.png");}
             finally{for(int i=0;i<rs.Length;i++)rs[i].forceRenderingOff=old[i];Object.DestroyImmediate(cam.gameObject);}AssetDatabase.Refresh();
         }
         static void Capture(Camera cam,Vector3 pos,Vector3 angles,string name)

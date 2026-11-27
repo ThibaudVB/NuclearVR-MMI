@@ -17,7 +17,8 @@ namespace NuclearShift.Editor
         // Disabled environments left behind by earlier generators. None of them is referenced by the active game.
         static readonly string[] LegacyRoots = { "Environment_HumanScale", "Overview_CommandDeck", "Legacy_ControllerRig_Disabled" };
 
-        [MenuItem("Nuclear Shift/Clean unused legacy rooms")]
+        // Désactivé : ce menu reconstruit ou enregistre NuclearPlant.unity et écraserait la scène stable. Retirer "//" ci-dessous pour le réactiver.
+        // [MenuItem("Nuclear Shift/Clean unused legacy rooms")]
         public static void CleanFromMenu()
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;

@@ -5,7 +5,7 @@ using UnityEngine;
 using Object=UnityEngine.Object;
 namespace NuclearShift.Editor
 {
-    public static partial class ClaudeMapBuilder
+    public static partial class ControlRoomMapBuilder
     {
         static void EnhanceEnvironment()
         {

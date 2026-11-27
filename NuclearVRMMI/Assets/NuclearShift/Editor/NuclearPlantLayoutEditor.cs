@@ -15,7 +15,8 @@ namespace NuclearShift.Editor
         static string folder;
         static Transform additions;
         static Material station;
-        [MenuItem("Nuclear Shift/Apply front exterior window and right reactor")]
+        // Désactivé : ce menu reconstruit ou enregistre NuclearPlant.unity et écraserait la scène stable. Retirer "//" ci-dessous pour le réactiver.
+        // [MenuItem("Nuclear Shift/Apply front exterior window and right reactor")]
         public static void ApplyMenu(){if(EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())ApplyBatch();}
         public static void ApplyBatch()=>ApplyScene(ScenePath);
         public static void ApplyScene(string scenePath)

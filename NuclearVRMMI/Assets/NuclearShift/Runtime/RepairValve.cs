@@ -1,27 +1,34 @@
+using System.Collections.Generic;
+using Unity.VRTemplate;
 using UnityEngine;
-using UnityEngine.XR.Interaction.Toolkit;
-using UnityEngine.XR.Interaction.Toolkit.Interactables;
-using UnityEngine.XR.Interaction.Toolkit.Interactors;
 namespace NuclearShift
 {
-    public sealed class RepairValve : XRBaseInteractable
+    /// <summary>
+    /// Vanne de réparation. La rotation à la main est gérée par le composant Unity
+    /// <see cref="XRKnob"/> (VR Template) ; ce script relie sa valeur à la partie en cours.
+    /// Le XRKnob tourne la roue de 0° (vanne fermée) à -degreesPerRange (vanne ouverte),
+    /// donc valeur du knob = 1 - ouverture de la vanne.
+    /// </summary>
+    [RequireComponent(typeof(XRKnob))]
+    public sealed class RepairValve : MonoBehaviour
     {
         public RepairGameController game;
         public Transform wheel;
-        IXRSelectInteractor hand;
-        float lastAngle,rotation; public Vector3 gripCenter; public float degreesPerRange=240f; bool validAngle;
+        public Vector3 gripCenter;
+        public float degreesPerRange=240f;
+        XRKnob m_Knob;
+        public XRKnob Knob=>m_Knob!=null?m_Knob:m_Knob=GetComponent<XRKnob>();
+        public List<Collider> colliders=>Knob.colliders;
         public float Value=>game==null?.15f:game.Round.ValveValue;
-        float HandAngle(){var p=transform.InverseTransformPoint(hand.GetAttachTransform(this).position)-gripCenter;validAngle=new Vector2(p.x,p.z).sqrMagnitude>.0025f;return Mathf.Atan2(p.z,p.x)*Mathf.Rad2Deg;}
-        protected override void OnSelectEntered(SelectEnterEventArgs args){base.OnSelectEntered(args);hand=args.interactorObject;lastAngle=HandAngle();}
-        protected override void OnSelectExited(SelectExitEventArgs args){hand=null;base.OnSelectExited(args);}
-        public override void ProcessInteractable(XRInteractionUpdateOrder.UpdatePhase phase)
-        {
-            base.ProcessInteractable(phase);
-            if(phase==XRInteractionUpdateOrder.UpdatePhase.Dynamic&&hand!=null){float angle=HandAngle();if(validAngle)SetValue(Value+Mathf.Clamp(Mathf.DeltaAngle(lastAngle,angle),-25,25)/degreesPerRange);lastAngle=angle;}
-        }
+
+        /// <summary>Applique au XRKnob la roue et la plage d'angle de cette vanne.</summary>
+        public void Configure(){var k=Knob;if(k==null)return;k.handle=wheel;k.clampedMotion=true;k.maxAngle=0;k.minAngle=-degreesPerRange;k.positionTrackedRadius=.05f;}
+        void Awake(){Configure();}
+        void OnEnable(){if(Knob!=null)Knob.onValueChange.AddListener(OnKnobChanged);}
+        void OnDisable(){if(m_Knob!=null)m_Knob.onValueChange.RemoveListener(OnKnobChanged);}
+        // Seule la main fait tourner la vanne ; quand le knob est relâché c'est le jeu qui fait foi.
+        void OnKnobChanged(float knobValue){if(Knob.isSelected)SetValue(1-knobValue);}
         public void SetValue(float value){if(game!=null)game.Round.SetValve(value);}
-        // Same scale and direction as the hand: HandAngle grows from +X toward +Z, a positive Unity Y rotation goes the other way.
-        void Update(){rotation=-Value*degreesPerRange;if(wheel!=null)wheel.localRotation=Quaternion.Euler(0,rotation,0);}
+        void Update(){if(!Knob.isSelected&&!Mathf.Approximately(Knob.value,1-Value))Knob.value=1-Value;}
     }
 }
-

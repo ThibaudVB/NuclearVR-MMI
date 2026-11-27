@@ -28,6 +28,7 @@ namespace NuclearShift
                     var input = hit.collider.GetComponentInParent<RepairInputButton>();
                     if(input!=null)input.Press();
                     var auxiliary=hit.collider.GetComponentInParent<RepairAuxButton>();if(auxiliary!=null)auxiliary.Press();
+                    var radio=hit.collider.GetComponentInParent<RadioPlayer>();if(radio!=null)radio.PressButton(hit.collider.transform);
                     var phone=hit.collider.GetComponentInParent<RepairPhoneReceiver>();if(phone!=null)phone.systems.AnswerPhone();
                     sliding=hit.collider.GetComponentInParent<RepairFlowSlider>();if(sliding!=null){initialY=mouse.position.ReadValue().y;initialValue=sliding.Value;}
                     var fuse=hit.collider.GetComponentInParent<RepairFuse>();

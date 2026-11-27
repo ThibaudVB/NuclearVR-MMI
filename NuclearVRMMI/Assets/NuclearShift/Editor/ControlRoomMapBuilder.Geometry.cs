@@ -6,7 +6,7 @@ using UnityEditor;
 using UnityEngine;
 namespace NuclearShift.Editor
 {
-    public static partial class ClaudeMapBuilder
+    public static partial class ControlRoomMapBuilder
     {
         [Serializable] class GeometryDocument {public GeometryAccessor[] accessors;public GeometryView[] bufferViews;public GeometryMesh[] meshes;public GeometryNode[] nodes;}
         [Serializable] class GeometryAccessor {public int bufferView,byteOffset,componentType,count;public string type;}
@@ -48,7 +48,7 @@ namespace NuclearShift.Editor
                 string path=Folder+"/Geometry/"+node.name.Replace('/','_')+".asset";var mesh=AssetDatabase.LoadAssetAtPath<Mesh>(path);bool fresh=mesh==null;if(fresh)mesh=new Mesh();else mesh.Clear();mesh.name=node.name;mesh.indexFormat=vertices.Length>65535?UnityEngine.Rendering.IndexFormat.UInt32:UnityEngine.Rendering.IndexFormat.UInt16;mesh.vertices=vertices;if(normals!=null)mesh.normals=normals;mesh.triangles=indices;if(normals==null)mesh.RecalculateNormals();mesh.RecalculateBounds();if(fresh)AssetDatabase.CreateAsset(mesh,path);else EditorUtility.SetDirty(mesh);
                 renderer.transform.SetPositionAndRotation(Vector3.zero,Quaternion.identity);renderer.transform.localScale=Vector3.one;renderer.GetComponent<MeshFilter>().sharedMesh=mesh;repaired++;
             }
-            Debug.Log("CLAUDE_GEOMETRY_REPAIRED: "+repaired+" curved meshes sourced from original GLB triangles.");
+            Debug.Log("CONTROLROOM_GEOMETRY_REPAIRED: "+repaired+" curved meshes sourced from original GLB triangles.");
         }
     }
 }

@@ -28,7 +28,8 @@ namespace NuclearShift.Editor
         static readonly List<PlantMetricView> metrics = new List<PlantMetricView>();
         static int meshIndex;
 
-        [MenuItem("Nuclear Shift/Apply industrial management game")]
+        // Désactivé : ce menu reconstruit ou enregistre NuclearPlant.unity et écraserait la scène stable. Retirer "//" ci-dessous pour le réactiver.
+        // [MenuItem("Nuclear Shift/Apply industrial management game")]
         public static void ApplyMenu()
         {
             if (!EditorApplication.isPlaying && EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) ApplyBatch();
@@ -252,7 +253,7 @@ namespace NuclearShift.Editor
             var button = t.gameObject.AddComponent<PlantPushButton>(); button.game = game; button.action = action; button.cap = cap.transform;
             button.clickSound = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/VRTemplateAssets/Audio/Button_22_click.wav");
             button.colliders.Clear(); button.colliders.Add(cap.GetComponent<Collider>());
-            var poke = t.gameObject.AddComponent<XRPokeFilter>(); poke.pokeCollider = cap.GetComponent<Collider>(); poke.pokeInteractable = button;
+            var poke = t.gameObject.AddComponent<XRPokeFilter>(); poke.pokeCollider = cap.GetComponent<Collider>(); poke.pokeInteractable = button.Interactable;
             poke.pokeConfiguration = new PokeThresholdDatumProperty(new PokeThresholdData { pokeDirection = PokeAxis.NegativeY, interactionDepthOffset = .006f, pokeAngleThreshold = 70 });
             SurfaceLabel(t, label, new Vector3(0, .006f, -.13f), mushroom ? .42f : .235f, .085f, mushroom ? 21 : 17);
         }

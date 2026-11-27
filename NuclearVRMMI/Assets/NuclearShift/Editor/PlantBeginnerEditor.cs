@@ -11,7 +11,8 @@ namespace NuclearShift.Editor
 {
     public static class PlantBeginnerEditor
     {
-        [MenuItem("Nuclear Shift/Apply beginner progression and optional tutorial")]
+        // Désactivé : ce menu reconstruit ou enregistre NuclearPlant.unity et écraserait la scène stable. Retirer "//" ci-dessous pour le réactiver.
+        // [MenuItem("Nuclear Shift/Apply beginner progression and optional tutorial")]
         public static void Apply()
         {
             if (EditorApplication.isPlaying) throw new InvalidOperationException("Exit Play mode first.");

@@ -20,7 +20,8 @@ namespace NuclearShift.Editor
         NuclearPlantAssets catalog;
         SceneAsset source;
 
-        [MenuItem("Nuclear Shift/Build NuclearPlant")]
+        // Désactivé : ce menu reconstruit ou enregistre NuclearPlant.unity et écraserait la scène stable. Retirer "//" ci-dessous pour le réactiver.
+        // [MenuItem("Nuclear Shift/Build NuclearPlant")]
         static void ShowWindow() => GetWindow<NuclearPlantBuilder>("NuclearPlant");
 
         void OnEnable() => source = AssetDatabase.LoadAssetAtPath<SceneAsset>(SourceScene);

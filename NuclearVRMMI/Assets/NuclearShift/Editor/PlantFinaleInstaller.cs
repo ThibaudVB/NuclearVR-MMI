@@ -30,7 +30,8 @@ namespace NuclearShift.Editor
         static Random rng;
         sealed class Unit{public Transform root,reactor;public GameObject intact,ruin;}
 
-        [MenuItem("Nuclear Shift/Install meltdown, sound and real plant exterior")]
+        // Désactivé : ce menu reconstruit ou enregistre NuclearPlant.unity et écraserait la scène stable. Retirer "//" ci-dessous pour le réactiver.
+        // [MenuItem("Nuclear Shift/Install meltdown, sound and real plant exterior")]
         public static void Install()
         {
             if(EditorApplication.isPlaying)throw new InvalidOperationException("Quitter le mode Play d'abord.");
@@ -40,9 +41,9 @@ namespace NuclearShift.Editor
             var log=new StringBuilder();
             log.AppendLine("Backup: "+Backup(scene.path));
             NuclearShiftCleanup.RemoveLegacyRooms(scene,log);
-            var room=GameObject.Find("Claude_ControlRoom");if(room==null)throw new InvalidOperationException("Claude_ControlRoom introuvable.");
+            var room=GameObject.Find("SalleDeControle");if(room==null)throw new InvalidOperationException("SalleDeControle introuvable.");
             var game=room.GetComponent<RepairGameController>();var systems=room.GetComponent<RepairMapSystems>();
-            if(game==null||systems==null)throw new InvalidOperationException("Contrôleurs du jeu introuvables sur Claude_ControlRoom.");
+            if(game==null||systems==null)throw new InvalidOperationException("Contrôleurs du jeu introuvables sur SalleDeControle.");
             EnsureFolder(Folder+"/Materials");
             CreateMaterials();
             var unit=BuildExterior(room.transform,log);
@@ -82,7 +83,7 @@ namespace NuclearShift.Editor
         static Material Particle(string name,bool additive,Color color)
         {
             var m=Asset(name,"Universal Render Pipeline/Particles/Unlit");
-            var puff=AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/NuclearShift/ClaudeMap/Textures/Vapour.png");if(puff!=null)m.SetTexture("_BaseMap",puff);
+            var puff=AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/NuclearShift/ControlRoomMap/Textures/Vapour.png");if(puff!=null)m.SetTexture("_BaseMap",puff);
             m.SetColor("_BaseColor",color);m.SetFloat("_Surface",1);m.SetFloat("_Blend",additive?2:0);
             m.SetFloat("_SrcBlend",additive?(float)BlendMode.SrcAlpha:(float)BlendMode.SrcAlpha);m.SetFloat("_DstBlend",additive?(float)BlendMode.One:(float)BlendMode.OneMinusSrcAlpha);
             m.SetFloat("_ZWrite",0);m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");m.SetOverrideTag("RenderType","Transparent");m.renderQueue=3000;

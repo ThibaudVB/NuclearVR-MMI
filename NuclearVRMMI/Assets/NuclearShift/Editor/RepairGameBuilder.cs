@@ -20,7 +20,8 @@ namespace NuclearShift.Editor
         static Material teal,dark,metal,paper,ink,amber,green,red;
         static AudioClip click;
         static Transform[] panels;
-        [MenuItem("Nuclear Shift/Build detailed repair mini games")]
+        // Désactivé : ce menu reconstruit ou enregistre NuclearPlant.unity et écraserait la scène stable. Retirer "//" ci-dessous pour le réactiver.
+        // [MenuItem("Nuclear Shift/Build detailed repair mini games")]
         public static void Build()
         {
             if(EditorApplication.isPlaying)throw new InvalidOperationException("Exit Play mode first.");
@@ -75,8 +76,8 @@ namespace NuclearShift.Editor
         {var g=new GameObject("Text_"+s.Split('\n')[0],typeof(RectTransform),typeof(Canvas));var r=g.GetComponent<RectTransform>();r.SetParent(p,false);r.localPosition=pos;r.localEulerAngles=angles;r.sizeDelta=new Vector2(width*1000,height*1000);r.localScale=Vector3.one*.001f;g.GetComponent<Canvas>().renderMode=RenderMode.WorldSpace;var c=new GameObject("Print",typeof(RectTransform),typeof(TextMeshProUGUI));var cr=c.GetComponent<RectTransform>();cr.SetParent(r,false);cr.sizeDelta=r.sizeDelta;var tmp=c.GetComponent<TextMeshProUGUI>();tmp.font=font;tmp.fontSize=size;tmp.text=s;tmp.color=color;tmp.alignment=TextAlignmentOptions.Center;tmp.raycastTarget=false;tmp.textWrappingMode=TextWrappingModes.Normal;return tmp;}
         static void Label(Transform p,string s,Vector3 pos,float width=.36f,float height=.052f,float size=17)
         {Box("EngravedNameplate",p,pos,new Vector3(width,.004f,height),paper);Text(p,s,pos+Vector3.up*.003f,width-.008f,height-.005f,size,new Color(.03f,.05f,.04f),new Vector3(90,0,0));}
-        static void Poke(UnityEngine.XR.Interaction.Toolkit.Interactables.XRBaseInteractable button,Collider col)
-        {button.colliders.Clear();button.colliders.Add(col);var f=button.gameObject.AddComponent<XRPokeFilter>();f.pokeCollider=col;f.pokeInteractable=button;f.pokeConfiguration=new PokeThresholdDatumProperty(new PokeThresholdData{pokeDirection=PokeAxis.NegativeY,interactionDepthOffset=.006f,pokeAngleThreshold=80});}
+        static void Poke(Component owner,Collider col)
+        {var button=owner.GetComponent<UnityEngine.XR.Interaction.Toolkit.Interactables.XRBaseInteractable>();button.colliders.Clear();button.colliders.Add(col);var f=button.gameObject.AddComponent<XRPokeFilter>();f.pokeCollider=col;f.pokeInteractable=button;f.pokeConfiguration=new PokeThresholdDatumProperty(new PokeThresholdData{pokeDirection=PokeAxis.NegativeY,interactionDepthOffset=.006f,pokeAngleThreshold=80});}
         static void Trim(int i)
         {var t=Station(i,"ConsoleDetails_"+i);Box("FrontLip",t,new Vector3(0,-.07f,-.36f),new Vector3(.48f,.035f,.035f),metal);for(int x=0;x<2;x++)for(int z=0;z<2;z++)Box("PanelScrew",t,new Vector3(x==0?-.22f:.22f,.001f,z==0?-.28f:.28f),new Vector3(.009f,.003f,.009f),metal);for(int v=0;v<7;v++)Box("CabinetVent",t,new Vector3(-.14f+v*.045f,-.3f,-.365f),new Vector3(.025f,.12f,.006f),dark);}
         static void Header(Transform p,int task,string title)
@@ -169,7 +170,7 @@ namespace NuclearShift.Editor
             Gauge(s,new Vector3(0,.015f,.12f),4,"8–13 bar / 3 s",1.45f);
             var m=Model("Vanne",s,new Vector3(0,.02f,-.15f),.9f,new Vector3(-20,0,0));
             var wheel=Group("RotatingWheel",m);foreach(Transform c in m.Cast<Transform>().Where(t=>t!=wheel&&t.name!="Vanne_0").ToArray())c.SetParent(wheel,true);
-            var valve=m.gameObject.AddComponent<RepairValve>();valve.game=game;valve.wheel=wheel;valve.colliders.Clear();
+            var valve=m.gameObject.AddComponent<RepairValve>();valve.game=game;valve.wheel=wheel;valve.Configure();valve.colliders.Clear();
             // Segment colliders preserve the hole, so either hand can grab the actual wheel rim.
             for(int i=0;i<12;i++){float a=i*30*Mathf.Deg2Rad;var t=Group("WheelGripCollider",wheel,new Vector3(Mathf.Cos(a)*.15f,.065f,Mathf.Sin(a)*.15f));t.localEulerAngles=new Vector3(0,-i*30,0);var c=t.gameObject.AddComponent<BoxCollider>();c.size=new Vector3(.042f,.05f,.09f);valve.colliders.Add(c);}
         }
