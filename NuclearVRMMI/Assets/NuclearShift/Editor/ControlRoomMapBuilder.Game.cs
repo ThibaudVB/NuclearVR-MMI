@@ -102,6 +102,9 @@ namespace NuclearShift.Editor
         {
             for(int i=0;i<3;i++)
             {string name="Interrupteur_0"+(i+1);var frame=Frame(name);var pivot=G("PumpTogglePivot_"+i,frame);pivot.position=P(name,1).bounds.center;for(int part=2;part<=3;part++)P(name,part).transform.SetParent(pivot,true);repairs.switchHandles[i]=pivot;systems.pumpLamps[i]=P(name,6);
+            var label = Text(frame, $"PumpLabel_P{i + 1}", $"P{i + 1}", new Vector3(0, .008f, -.041f), new Vector2(.04f, .016f), 13.333333f, new Color(1f, .9f, .53f), Quaternion.Euler(90, 0, 0));
+            label.fontStyle = FontStyles.Bold;
+            label.textWrappingMode = TextWrappingModes.NoWrap;
             var col=frame.gameObject.AddComponent<BoxCollider>();col.center=frame.InverseTransformPoint(P(name,3).bounds.center);col.size=new Vector3(.045f,.04f,.05f);var button=frame.gameObject.AddComponent<RepairInputButton>();button.game=repairs;button.task=RepairTask.Procedure;button.index=i;button.click=click;Poke(button,col);if(i==0)Marker(frame,1,new Vector3(.035f,.01f,0));}
             var backup=Frame("Bouton_Lumineux_01");ButtonPlate(backup,"SECOURS POMPES");var backupInput=backup.gameObject.AddComponent<RepairInputButton>();backupInput.game=repairs;backupInput.task=RepairTask.Procedure;backupInput.index=3;backupInput.click=click;Poke(backupInput,MeshBox(P("Bouton_Lumineux_01",2)));
         }
@@ -128,8 +131,13 @@ namespace NuclearShift.Editor
         static void WireSensors()
         {
             for(int i=0;i<3;i++)
-            {string name="Cadran_0"+(i+1);var frame=Frame(name);P(name,21).gameObject.SetActive(false);var pivot=G("LiveSensorNeedle_"+i,frame,new Vector3(0,.021f,0));Box("Needle",pivot,new Vector3(0,0,.017f),new Vector3(.0018f,.0012f,.039f),ink);repairs.needles[i+1]=pivot;
-            repairs.gaugeReadouts[i+1]=Text(frame,"SensorValue_"+i,"120 °C",new Vector3(0,.024f,-.026f),new Vector2(.07f,.014f),8,new Color(.015f,.025f,.02f),Quaternion.Euler(90,0,0));
+            {string name="Cadran_0"+(i+1);var frame=Frame(name);
+            var pose = sensorPoses[i];
+            frame.SetLocalPositionAndRotation(pose.position, pose.rotation);
+            P(name,21).gameObject.SetActive(false);var pivot=G("LiveSensorNeedle_"+i,frame,new Vector3(0,.021f,0));Box("Needle",pivot,new Vector3(0,0,.017f),new Vector3(.0018f,.0012f,.039f),ink);repairs.needles[i+1]=pivot;
+            repairs.gaugeReadouts[i+1]=Text(frame,"SensorValue_"+i,((char)('A'+i)).ToString(),new Vector3(0,.014f,-.073f),new Vector2(.082f,.020f),20,new Color(1f,.9f,.53f),Quaternion.Euler(90,0,0));
+            repairs.gaugeReadouts[i+1].fontStyle = TMPro.FontStyles.Bold;
+            repairs.gaugeReadouts[i+1].textWrappingMode = TMPro.TextWrappingModes.NoWrap;
             var col=frame.gameObject.AddComponent<BoxCollider>();col.center=new Vector3(0,.023f,0);col.size=new Vector3(.104f,.015f,.104f);var button=frame.gameObject.AddComponent<RepairInputButton>();button.game=repairs;button.task=RepairTask.Sensors;button.index=i;button.click=click;Poke(button,col);if(i==1)Marker(frame,3,new Vector3(.07f,.012f,0));}
         }
         static void WireAuxiliaries()

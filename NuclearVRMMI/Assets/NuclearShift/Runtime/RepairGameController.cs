@@ -55,7 +55,7 @@ namespace NuclearShift
                 summary.color=Round.Training||Round.Phase==RepairPhase.Ready?new Color(1,.65f,.19f):CoreColor(Round.Core);
             }
             if(localHint!=null)localHint.text=Round.Playable?Round.Instruction+(Round.Task==RepairTask.Lever||Round.Task==RepairTask.Valve?$"\nMAINTIEN {Round.Hold:0.0} / {Round.HoldTarget:0.0} s":"")+(DesktopFuse>=0?"\nEN MAIN : "+FuseNames[DesktopFuse]:""):Round.Phase==RepairPhase.Briefing?"PANNE DÉTECTÉE — repérer la lampe orange.":"Attendre la consigne sur l'écran central.";
-            if(binder!=null)binder.text=backupProcedure?$"PROCÉDURE POMPES\n\n{(Round.Step>0?"OK":"1")}  LANCER SECOURS\n\n{(Round.Step>1?"OK":"2")}  COUPER P1\n\nGarder P2 et P3 en marche.":$"PROCÉDURE 02\n\n{(Round.Step>0?"✓":"1")}  VANNE A\n\n{(Round.Step>1?"✓":"2")}  POMPE 2\n\n{(Round.Step>2?"✓":"3")}  POMPE 1\n\nAppuyer dans cet ordre.";
+            if(binder!=null)binder.text=backupProcedure?$"PROCÉDURE POMPES\n\n{(Round.Step>0?"OK":"1")}  RELEVER P2\n\n{(Round.Step>1?"OK":"2")}  RELEVER P3\n\n{(Round.Step>2?"OK":"3")}  RELEVER P1":$"PROCÉDURE 02\n\n{(Round.Step>0?"✓":"1")}  VANNE A\n\n{(Round.Step>1?"✓":"2")}  POMPE 2\n\n{(Round.Step>2?"✓":"3")}  POMPE 1\n\nAppuyer dans cet ordre.";
             // The active station lamp blinks faster as its deadline approaches.
             float urgency=Round.Playable&&!Round.Training?1-Mathf.Clamp01(Round.Remaining/Mathf.Max(1,Round.Deadline)):0;
             float blink=Round.Playable&&urgency>.5f?(Mathf.Repeat(Time.time*Mathf.Lerp(2,9,urgency),1)<.5f?1:.25f):1;
@@ -65,9 +65,17 @@ namespace NuclearShift
                 bool sensorFault=running&&Round.Task==RepairTask.Sensors&&Round.Phase!=RepairPhase.Success&&i-1==Round.FaultySensor;
                 float value=i==0?Round.LeverValue:i==4?Round.ValveValue:(sensorFault?.925f:.6f);
                 if(needles[i]!=null)needles[i].localRotation=Quaternion.Euler(0,Mathf.Lerp(-120,120,value),0);
-                if(i<gaugeReadouts.Length&&gaugeReadouts[i]!=null)gaugeReadouts[i].text=i==0?$"{value*100:0} %":i==4?$"{value*20:0.0} bar":$"{(sensorFault?185:120)} °C";
+                if (i >= gaugeReadouts.Length || gaugeReadouts[i] == null) continue;
+                int temperature = sensorFault ? 185 : 120;
+                gaugeReadouts[i].text = i switch
+                {
+                    0 => $"{value * 100:0} %",
+                    4 => $"{value * 20:0.0} bar",
+                    >= 1 and <= 3 when segmentPowerGauge => ((char)('A' + i - 1)).ToString(),
+                    _ => $"{temperature} °C"
+                };
             }
-            for(int i=0;i<switchHandles.Length;i++)if(switchHandles[i]!=null){int step=i==0?1:i==2?2:3;bool on=backupProcedure?!(i==0&&Round.Task==RepairTask.Procedure&&Round.Step>=2):Round.Task==RepairTask.Procedure&&Round.Step>=step;switchHandles[i].localRotation=Quaternion.Euler(on?-35:35,0,0);}
+            for(int i=0;i<switchHandles.Length;i++)if(switchHandles[i]!=null){int step=i==0?1:i==2?2:3;bool on=backupProcedure?Round.IsPumpOn(i):Round.Task==RepairTask.Procedure&&Round.Step>=step;switchHandles[i].localRotation=Quaternion.Euler(on?-35:35,0,0);}
             if(socketRim!=null)Tint(socketRim,Round.Task==RepairTask.Fuse&&running?FuseColors[Round.FuseColor]:new Color(.2f,.24f,.22f));
             if(sparks!=null)sparks.SetActive(running&&Round.Task==RepairTask.Fuse);
             if(leak!=null)leak.SetActive(running&&Round.Task==RepairTask.Valve);

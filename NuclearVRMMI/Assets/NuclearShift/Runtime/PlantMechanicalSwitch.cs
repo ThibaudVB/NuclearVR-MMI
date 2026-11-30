@@ -32,7 +32,7 @@ namespace NuclearShift
                 if(input!=null && input.game!=null)
                 {
                     var r=input.game.Round;int i=input.index,step=i==0?1:i==2?2:3;
-                    return input.game.backupProcedure?!(i==0&&r.Task==RepairTask.Procedure&&r.Step>=2):r.Task==RepairTask.Procedure&&r.Step>=step;
+                    return input.game.backupProcedure?r.IsPumpOn(i):r.Task==RepairTask.Procedure&&r.Step>=step;
                 }
                 if(auxiliary!=null&&auxiliary.systems!=null)return auxiliary.systems.KeyTurned[auxiliary.action==RepairAuxAction.KeyOne?0:1];
                 return false;

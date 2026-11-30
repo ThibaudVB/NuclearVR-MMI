@@ -8,7 +8,7 @@ namespace NuclearShift
         public TMP_Text page,counter;
         public int Page {get;private set;}
         static readonly string[] Pages={
-            "POMPES\n\n1  LANCER SECOURS\n\n2  COUPER P1\n\nP2 et P3 restent en marche.",
+            "POMPES\n\n1  RELEVER P2\n\n2  RELEVER P3\n\n3  RELEVER P1\n\nErreur : les trois leviers retombent.",
             "PUISSANCE\n\nRégler le levier\nentre 45 et 60 %.\n\nMaintenir 4 secondes.",
             "ALIMENTATION\n\nPrendre un fusible de la couleur du logement.\n\nL'insérer dans la case vide.",
             "CAPTEURS\n\nComparer les trois cadrans.\n\nToucher celui qui affiche une valeur différente.",
@@ -23,7 +23,7 @@ namespace NuclearShift
             int step=game!=null&&Page==0&&game.Round.Task==RepairTask.Procedure&&game.Round.Playable?game.Round.Step:-1;
             if(Page==shownPage&&step==shownStep)return;
             shownPage=Page;shownStep=step;
-            if(page!=null)page.text=step>=0?Pages[Page]+$"\n\n{step} / 2":Pages[Page];
+            if(page!=null)page.text=step>=0?Pages[Page]+$"\n\n{step} / 3":Pages[Page];
             if(counter!=null)counter.text=$"{Page+1} / {Pages.Length}";
         }
     }

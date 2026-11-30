@@ -46,6 +46,24 @@ namespace NuclearShift
             source = GetComponent<AudioSource>();
             source.playOnAwake = false;
             source.loop = false;
+            AttachButtonIcons(previousButton);
+            AttachButtonIcons(muteButton);
+            AttachButtonIcons(nextButton);
+        }
+
+        static void AttachButtonIcons(Transform button)
+        {
+            if (button == null || !button.TryGetComponent<PlantButtonStroke>(out var stroke) ||
+                stroke.cap == null || stroke.cap == button)
+                return;
+
+            string iconPrefix = button.name + "_Icon";
+            for (int i = button.childCount - 1; i >= 0; i--)
+            {
+                var child = button.GetChild(i);
+                if (child.name.StartsWith(iconPrefix, System.StringComparison.Ordinal))
+                    child.SetParent(stroke.cap, true);
+            }
         }
 
         void Start()

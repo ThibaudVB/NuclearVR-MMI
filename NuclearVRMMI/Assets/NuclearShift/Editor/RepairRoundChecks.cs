@@ -13,7 +13,7 @@ namespace NuclearShift.Editor
         {
             switch(g.Task)
             {case RepairTask.Lever:for(int i=0;i<(g.HoldTarget+.4f)*20&&g.Phase!=RepairPhase.Success;i++){g.SetLever(.52f);g.Tick(.05f);}break;
-             case RepairTask.Procedure:if(g.BackupProcedure){g.PressSwitch(3);g.PressSwitch(0);}else{g.PressSwitch(0);g.PressSwitch(2);g.PressSwitch(1);}break;
+             case RepairTask.Procedure:if(g.BackupProcedure){g.PressSwitch(1);g.PressSwitch(2);g.PressSwitch(0);}else{g.PressSwitch(0);g.PressSwitch(2);g.PressSwitch(1);}break;
              case RepairTask.Fuse:g.InsertFuse(g.FuseColor);break;
              case RepairTask.Sensors:g.SelectSensor(g.FaultySensor);break;
              case RepairTask.Valve:for(int i=0;i<(g.HoldTarget+.4f)*20&&g.Phase!=RepairPhase.Success;i++){g.SetValve(.52f);g.Tick(.05f);}break;}
@@ -51,7 +51,11 @@ namespace NuclearShift.Editor
             g.Start(true);Advance(g,3.2f);Advance(g,500);Check(g.Playable&&g.Core==0&&g.Remaining>900,"Tutorial has no timeout and no heat");Check(!g.EmergencyScram(),"No SCRAM in tutorial");
             for(int i=0;i<5;i++){Solve(g);UntilPlayable(g);}Check(g.Phase==RepairPhase.Complete&&g.Won&&g.Score==5,"Five tutorial tasks complete");
             g.Start(false);float rem=g.Remaining;g.Tick(float.NaN);g.Tick(-1);g.Tick(float.PositiveInfinity);Check(g.Remaining==rem&&g.ShiftRemaining==RepairRound.ShiftDuration,"Invalid dt ignored");
-            var mapped=new RepairRound{BackupProcedure=true,UsesSegmentGauge=true};mapped.Start(true);UntilPlayable(mapped);Solve(mapped);UntilPlayable(mapped);mapped.PressSwitch(0);Check(mapped.Step==0,"Map procedure rejects P1 before backup");mapped.PressSwitch(3);Check(mapped.Step==1,"Map procedure accepts backup first");mapped.PressSwitch(2);Check(mapped.Step==0,"Wrong pump resets map procedure");mapped.PressSwitch(3);mapped.PressSwitch(0);Check(mapped.Score==2,"Map backup then P1 completes repair");
+            var mapped=new RepairRound{BackupProcedure=true,UsesSegmentGauge=true};mapped.Start(true);UntilPlayable(mapped);Solve(mapped);UntilPlayable(mapped);Check(!mapped.IsPumpOn(0)&&!mapped.IsPumpOn(1)&&!mapped.IsPumpOn(2),"All pumps trip for the fault");
+            mapped.PressSwitch(3);Check(mapped.Step==0,"Old backup control is ignored");
+            mapped.PressSwitch(1);Check(mapped.Step==1&&mapped.IsPumpOn(1),"P2 starts first");
+            mapped.PressSwitch(0);Check(mapped.Step==0&&!mapped.IsPumpOn(1),"Wrong pump trips the pumps again");
+            Solve(mapped);Check(mapped.Score==2&&mapped.IsPumpOn(0)&&mapped.IsPumpOn(1)&&mapped.IsPumpOn(2),"P2, P3 and P1 complete the repair");
             UntilPlayable(mapped);Solve(mapped);UntilPlayable(mapped);Solve(mapped);UntilPlayable(mapped);for(int i=0;i<400;i++){mapped.DriftValve(.001f);mapped.Tick(.05f);}Check(mapped.Score==4,"Pressure drift cannot solve valve without player movement");
             return assertions+" assertions passed: five tasks, wrong inputs, hold/reset, core heating and cooling, difficulty curve, meltdown, dawn victory, random order, SCRAM, tutorial, mapped pump procedure, passive drift.";
         }

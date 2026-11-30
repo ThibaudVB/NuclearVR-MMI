@@ -7,6 +7,13 @@ namespace NuclearShift.Editor
     public static partial class ControlRoomMapBuilder
     {
         static readonly List<MeshCollider> surface=new List<MeshCollider>();
+        // The three sensor bases follow the slope of the desktop in front of the operator.
+        static readonly Pose[] sensorPoses =
+        {
+            new Pose(new Vector3(.414f, .773f, .618f), new Quaternion(-.1071196f, .17877159f, .021309467f, .9778098f)),
+            new Pose(new Vector3(.5239999f, .7808827f, .47499996f), new Quaternion(-.10702938f, .17860775f, .019679299f, .97788376f)),
+            new Pose(new Vector3(.62399995f, .7927038f, .32799995f), new Quaternion(-.10752111f, .17851548f, .018966647f, .97786087f))
+        };
         static void PrepareSurface()
         {
             surface.Clear();
@@ -18,7 +25,7 @@ namespace NuclearShift.Editor
         {
             if(key=="Vanne_01"){frame.position+=new Vector3(0,.06f,-.08f);return;}
             if(key.StartsWith("Ecran_")||key=="Bac_Rechanges_01")return;
-            if(key.StartsWith("Cadran_"))frame.position+=new Vector3(0,.025f,-.28f);
+            if(key.StartsWith("Cadran_"))return;
             var bounds=P(key).bounds;
             var ray=new Ray(new Vector3(bounds.center.x,3,bounds.center.z),Vector3.down);
             float top=float.NegativeInfinity;

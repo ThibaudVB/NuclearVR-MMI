@@ -58,7 +58,6 @@ namespace NuclearShift
                 if(keyboard.qKey.wasPressedThisFrame)repairs.Round.PressSwitch(0);
                 if(keyboard.wKey.wasPressedThisFrame)repairs.Round.PressSwitch(1);
                 if(keyboard.eKey.wasPressedThisFrame)repairs.Round.PressSwitch(2);
-                if(keyboard.gKey.wasPressedThisFrame)repairs.Round.PressSwitch(3);
                 if(keyboard.aKey.wasPressedThisFrame)repairs.Round.SelectSensor(0);
                 if(keyboard.sKey.wasPressedThisFrame)repairs.Round.SelectSensor(1);
                 if(keyboard.dKey.wasPressedThisFrame)repairs.Round.SelectSensor(2);

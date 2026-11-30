@@ -136,8 +136,38 @@ namespace NuclearShift
             // Cumulate travel: a slow hand or keyboard turn moves less than 1 % per frame but must still count.
             valveTravel+=Math.Abs(value-ValveValue);valveMoved|=valveTravel>.01f;ValveValue=Clamp01(value);}
         public void DriftValve(float delta){if(Playable&&Task==RepairTask.Valve&&!float.IsNaN(delta))ValveValue=Clamp01(ValveValue+delta);}
+        static readonly int[] PumpOrder = { 1, 2, 0 };
+        static readonly int[] LegacySwitchOrder = { 0, 2, 1 };
+
+        public bool IsPumpOn(int index)
+        {
+            if (Task != RepairTask.Procedure || (!Playable && Phase != RepairPhase.Briefing && Phase != RepairPhase.Success))
+                return true;
+
+            int position = Array.IndexOf(PumpOrder, index);
+            return position >= 0 && position < Step;
+        }
+
         public void PressSwitch(int index)
-        {if(!Playable||Task!=RepairTask.Procedure)return;int[] order=BackupProcedure?new[]{3,0}:new[]{0,2,1};if(index==order[Step]){Step++;Feedback="ÉTAPE "+Step+" / "+order.Length+" VALIDÉE";if(Step==order.Length)Win();}else{Step=0;Feedback=BackupProcedure?"Ordre incorrect : lancer SECOURS, puis couper P1.":"Ordre incorrect. Reprendre : VANNE A, POMPE 2, POMPE 1.";}}
+        {
+            if (!Playable || Task != RepairTask.Procedure || index < 0 || index >= PumpOrder.Length)
+                return;
+
+            var order = BackupProcedure ? PumpOrder : LegacySwitchOrder;
+            if (index != order[Step])
+            {
+                Step = 0;
+                Feedback = BackupProcedure
+                    ? "Ordre incorrect. Relever les leviers : P2, P3, P1."
+                    : "Ordre incorrect. Reprendre : VANNE A, POMPE 2, POMPE 1.";
+                return;
+            }
+
+            Step++;
+            Feedback = $"ÉTAPE {Step} / {order.Length} VALIDÉE";
+            if (Step == order.Length)
+                Win();
+        }
         /// <summary>Two keys: SCRAM. Inserts the control rods once per shift: big cooling, short heat immunity.</summary>
         public bool EmergencyScram()
         {
@@ -148,7 +178,7 @@ namespace NuclearShift
         public void InsertFuse(int color){if(!Playable||Task!=RepairTask.Fuse)return;if(color==FuseColor)Win();else Feedback="Mauvaise couleur : chercher "+ColorName+".";}
         public void SelectSensor(int index){if(!Playable||Task!=RepairTask.Sensors)return;if(index==FaultySensor)Win();else Feedback="Comparer les trois valeurs. Deux sont identiques : la troisième est fausse.";}
         public string ColorName=>new[]{"ROUGE","BLEU","VERT","JAUNE"}[FuseColor];
-        public string Instruction=>Task==RepairTask.Lever?(UsesSegmentGauge?"PUISSANCE : ramener le levier entre 45 et 60 % et le tenir.":"PUISSANCE : garder l'aiguille dans le vert."):Task==RepairTask.Procedure?(BackupProcedure?"POMPES : appuyer sur SECOURS, puis couper P1.":"PROCÉDURE : VANNE A > POMPE 2 > POMPE 1."):Task==RepairTask.Fuse?"FUSIBLE : prendre le "+ColorName+" et le placer dans le logement éclairé.":Task==RepairTask.Sensors?"CAPTEUR : comparer T1, T2 et SECOURS. Appuyer sur celui qui est différent.":"VANNE : tourner la roue, puis garder la pression dans le vert.";
+        public string Instruction=>Task==RepairTask.Lever?(UsesSegmentGauge?"PUISSANCE : ramener le levier entre 45 et 60 % et le tenir.":"PUISSANCE : garder l'aiguille dans le vert."):Task==RepairTask.Procedure?(BackupProcedure?"POMPES : relever les leviers dans l’ordre indiqué dans le classeur.":"PROCÉDURE : VANNE A > POMPE 2 > POMPE 1."):Task==RepairTask.Fuse?"FUSIBLE : prendre le "+ColorName+" et le placer dans le logement éclairé.":Task==RepairTask.Sensors?"CAPTEUR : comparer T1, T2 et SECOURS. Appuyer sur celui qui est différent.":"VANNE : tourner la roue, puis garder la pression dans le vert.";
         void Win()
         {
             Score++;Round++;Phase=RepairPhase.Success;

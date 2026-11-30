@@ -53,7 +53,7 @@ namespace NuclearShift
             Segments(powerSegments,r.LeverValue,.45f,.60f);Segments(pressureSegments,r.ValveValue,.4f,.65f);
             float[] values={electricFault?0:1,r.ValveValue,r.LeverValue,r.Core,Cooling};
             for(int s=0;s<5;s++)for(int k=0;k<10;k++){int index=s*10+k;if(index<screenSegments.Length)Tint(screenSegments[index],k<Mathf.CeilToInt(values[s]*10)?new Color(.15f,.85f,.35f):new Color(.035f,.07f,.055f));}
-            for(int i=0;i<pumpLamps.Length;i++)Tint(pumpLamps[i],i==0&&r.Task==RepairTask.Procedure&&active&&r.Step<2?new Color(1,.48f,.04f):new Color(.1f,.7f,.25f));
+            for(int i=0;i<pumpLamps.Length;i++)Tint(pumpLamps[i],!r.IsPumpOn(i)?new Color(1,.48f,.04f):new Color(.1f,.7f,.25f));
             for(int i=0;i<keys.Length;i++)if(keys[i]!=null)keys[i].localRotation=Quaternion.Euler(0,KeyTurned[i]?90:0,0);
             if(!LightingOverride)
             {

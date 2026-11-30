@@ -33,6 +33,7 @@ namespace NuclearShift
         public void Press()
         {
             if(game==null||Time.unscaledTime-last<.3f)return;
+            if(task==RepairTask.Procedure && index==3)return;
             last=Time.unscaledTime;release=last+.18f;
             bool relevant=game.Round.Playable&&game.Round.Task==task;
             int step=game.Round.Step,score=game.Round.Score;
