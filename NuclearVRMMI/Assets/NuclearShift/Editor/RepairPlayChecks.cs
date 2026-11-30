@@ -15,6 +15,7 @@ namespace NuclearShift.Editor
         const string Key = "NuclearShift.RepairPlayChecks";
         static RepairGameController game;
         static RepairNotebook notebook;
+        static Transform held;
         static XRDirectInteractor hand;
         static Vector3 bookStart;
         static int frames, lastFrame;
@@ -63,7 +64,15 @@ namespace NuclearShift.Editor
                     Debug.Log(JournalRoundChecks.Run());
                     game = Object.FindAnyObjectByType<RepairGameController>();
                     Check(game != null && game.UsesJournal, "Journal is connected to the active console");
+                    if (game.UsesTablet)
+                    {
+                        held = game.Tablet.transform;
+                        TabletChecks();
+                        GrabHeld();
+                        return;
+                    }
                     notebook = game.GetComponentInChildren<RepairNotebook>();
+                    held = notebook.transform;
                     for (int i = 0; i < RepairNotebook.PageCount; i++)
                         Check(notebook.images[i] != null && notebook.images[i].name == "Journal_page" + (i + 1),
                             "Journal image " + (i + 1) + " is the drawing of the matching control page");
@@ -163,19 +172,7 @@ namespace NuclearShift.Editor
                     Check(game.clock != null && !game.clock.text.Contains("PANNE") &&
                         (game.objective == null || !game.objective.isActiveAndEnabled), "Console has a compact display without mission instructions");
 
-                    var obj = new GameObject("TemporaryJournalTestHand");
-                    var trigger = obj.AddComponent<SphereCollider>();
-                    trigger.radius = .03f;
-                    trigger.isTrigger = true;
-                    var body = obj.AddComponent<Rigidbody>();
-                    body.isKinematic = true;
-                    body.useGravity = false;
-                    hand = obj.AddComponent<XRDirectInteractor>();
-                    hand.interactionManager = Object.FindAnyObjectByType<XRInteractionManager>();
-                    hand.transform.position = notebook.transform.position;
-                    bookStart = notebook.transform.position;
-                    hand.StartManualInteraction((IXRSelectInteractable)notebook.GetComponent<XRGrabInteractable>());
-                    Check(hand.hasSelection, "The notebook can still be selected by a direct interactor");
+                    GrabHeld();
                     return;
                 }
                 if (frames == 4)
@@ -184,7 +181,7 @@ namespace NuclearShift.Editor
                     movedAt = Time.realtimeSinceStartup;
                 }
                 if (frames < 18 || Time.realtimeSinceStartup - movedAt < .3f) return;
-                Check(Vector3.Distance(bookStart, notebook.transform.position) > .15f, "Notebook still follows the VR hand");
+                Check(Vector3.Distance(bookStart, held.position) > .15f, "Notebook / tablet still follows the VR hand");
                 hand.EndManualInteraction();
                 Debug.Log("REPAIR_PLAY_CHECKS_PASSED");
                 Finish();
@@ -194,6 +191,65 @@ namespace NuclearShift.Editor
                 Debug.LogException(error);
                 Finish();
             }
+        }
+
+        static void GrabHeld()
+        {
+            var obj = new GameObject("TemporaryJournalTestHand");
+            var trigger = obj.AddComponent<SphereCollider>();
+            trigger.radius = .03f;
+            trigger.isTrigger = true;
+            var body = obj.AddComponent<Rigidbody>();
+            body.isKinematic = true;
+            body.useGravity = false;
+            hand = obj.AddComponent<XRDirectInteractor>();
+            hand.interactionManager = Object.FindAnyObjectByType<XRInteractionManager>();
+            hand.transform.position = held.position;
+            bookStart = held.position;
+            hand.StartManualInteraction((IXRSelectInteractable)held.GetComponent<XRGrabInteractable>());
+            Check(hand.hasSelection, "The notebook / tablet can still be selected by a direct interactor");
+        }
+
+        // Tablette : tout est conforme au départ, une panne allume le gyrophare de l'outil et
+        // la fiche de l'outil affiche le bon réglage ; le remettre éteint l'alarme.
+        static void TabletChecks()
+        {
+            var tablet = game.Tablet;
+            tablet.Redraw(true);
+            Check(tablet.CurrentText == "PRÊT" && tablet.ScreenTexture != null, "The tablet shows the ready screen before a shift");
+            foreach (var control in RepairRound.IncidentControls)
+                Check(PlantToolBeacon.For(control) != null, "A beacon watches " + control);
+
+            game.Round.Deterministic = true;
+            Check(game.Execute(PlantAction.BeginShift), "PRÊT starts the shift");
+            var round = game.Round;
+            Check(round.Playable && !round.Training && round.ActiveFaults == 0 && tablet.Reference == round.Journal,
+                "PRÊT starts a shift with every tool on the tablet reference");
+            game.Refresh();
+            foreach (var control in RepairRound.IncidentControls)
+                Check(!PlantToolBeacon.For(control).alerting, "Beacon " + control + " is green at the start");
+
+            for (int p = 0; p < RepairTablet.PageCount; p++)
+            {
+                tablet.ShowPage(p);
+                Check(tablet.Page == p && tablet.CurrentText.Length > 10, "Tablet page " + (p + 1) + " is drawn");
+            }
+            tablet.Flip(1);
+            Check(tablet.Page == 0, "The tablet wraps from the last page to the first");
+
+            round.BreakControl(JournalControl.Sensors);
+            game.Refresh();
+            Check(PlantToolBeacon.For(JournalControl.Sensors).alerting && !PlantToolBeacon.For(JournalControl.Power).alerting,
+                "Only the beacon of the broken tool turns red");
+            tablet.ShowPage(System.Array.IndexOf(RepairTablet.Pages, JournalControl.Sensors));
+            var s = round.Journal;
+            Check(tablet.CurrentText.Contains($"A {s.gaugeValues[0]}") && tablet.CurrentText.Contains($"C {s.gaugeValues[2]}"),
+                "The sensor page shows the reference needles");
+            for (int i = 0; i < 3; i++)
+                for (int j = 0; j < 5 && round.GaugeAt(i) != s.gaugeValues[i]; j++) round.SelectSensor(i);
+            game.Refresh();
+            Check(!round.HasFault(JournalControl.Sensors) && !PlantToolBeacon.For(JournalControl.Sensors).alerting,
+                "Setting the sensors to the tablet values stops the alarm");
         }
 
         static void Finish()

@@ -17,7 +17,7 @@ namespace NuclearShift
         AudioSource hum,vent,siren,rumble,ui;
         AudioSource[] fx;
         AudioSource[] stations;
-        int fxIndex,lastScore=-1,lastTickSecond=-1;
+        int fxIndex,lastScore=-1,lastTickSecond=-1,lastIntroduced=-1;
         RepairPhase lastPhase;
         bool lastScram,meltdown;
         float nextKlaxon,nextHeart,nextGeiger;
@@ -69,14 +69,18 @@ namespace NuclearShift
             // Alerts.
             if(lastPhase!=r.Phase)
             {
-                if(r.Phase==RepairPhase.Briefing&&!r.Training){Play2D(klaxon,.55f);nextKlaxon=t+4;}
+                // Partie tablette : Briefing = pause entre deux rounds, on annonce la manche gagnée.
+                if(r.Phase==RepairPhase.Briefing&&!r.Training){if(r.JournalMode)Play2D(chime,.6f);else{Play2D(klaxon,.55f);nextKlaxon=t+4;}}
                 if(r.Phase==RepairPhase.Failed)Play2D(buzzer,.7f);
                 lastPhase=r.Phase;
             }
             if(r.Score!=lastScore){if(lastScore>=0&&r.Score>lastScore)Play2D(chime,r.Training?.35f:.45f,1+Mathf.Min(r.Round,14)*.02f);lastScore=r.Score;}
             if(r.ScramUsed&&!lastScram)Fx(scram,.9f);lastScram=r.ScramUsed;
             // Klaxon repeats while an intervention is active.
-            if(running&&r.Playable&&!r.Training&&(!r.JournalMode||r.ActiveFaults>0)&&t>=nextKlaxon){Play2D(klaxon,.4f);nextKlaxon=t+Mathf.Lerp(4.5f,2.5f,r.Intensity);}
+            // Partie tablette : un seul coup de klaxon quand un outil se dérègle ; c'est ensuite
+            // le gyrophare de l'outil qui bipe, pour qu'on trouve l'outil à l'oreille.
+            if(r.JournalMode){if(running&&!r.Training&&r.IntroducedFaults>lastIntroduced&&lastIntroduced>=0)Play2D(klaxon,.45f);lastIntroduced=r.IntroducedFaults;}
+            else if(running&&r.Playable&&!r.Training&&t>=nextKlaxon){Play2D(klaxon,.4f);nextKlaxon=t+Mathf.Lerp(4.5f,2.5f,r.Intensity);}
             // Countdown ticks in the last five seconds of a fault.
             int second=r.Playable&&!r.Training?(r.JournalMode?(r.ShiftRemaining<=5?Mathf.CeilToInt(r.ShiftRemaining):-1):(r.Remaining<=5?Mathf.CeilToInt(r.Remaining):-1)):-1;
             if(second>0&&second!=lastTickSecond)Play2D(tick,.5f,1+(5-second)*.09f);lastTickSecond=second;

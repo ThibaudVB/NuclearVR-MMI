@@ -39,9 +39,10 @@ namespace NuclearShift
         /// <summary>Fixed task order and colours, for automated checks.</summary>
         public bool Deterministic {get;set;}
         public string Feedback {get;private set;}="Choisir PRÊT ou TUTORIEL.";
-        public float Elapsed=>ShiftDuration-ShiftRemaining;
+        /// <summary>Temps écoulé ; en partie tablette, secondes d'horloge depuis 6:55 sur les 3 rounds.</summary>
+        public float Elapsed=>JournalMode?GameClock:ShiftDuration-ShiftRemaining;
         /// <summary>Difficulty 0..1, reached after about fourteen faults.</summary>
-        public float Intensity=>Training?0:Math.Min(1f,Round/14f);
+        public float Intensity=>Training?0:JournalMode?ShiftProgress:Math.Min(1f,Round/14f);
         public float HoldTarget=>Task==RepairTask.Lever?(Training?3f:Lerp(3f,1.8f,Intensity)):Task==RepairTask.Valve?(Training?2.5f:Lerp(2.5f,1.5f,Intensity)):0;
         public bool Playable=>Phase==RepairPhase.Active||Phase==RepairPhase.Tutorial;
         public bool Running=>Phase!=RepairPhase.Ready&&Phase!=RepairPhase.Complete;
@@ -132,6 +133,8 @@ namespace NuclearShift
             Core=Math.Min(1,Core+amount);PeakCore=Math.Max(PeakCore,Core);
             if(Core>=1){Meltdown=true;Won=false;Phase=RepairPhase.Complete;Feedback="FUSION DU CŒUR — la centrale a explosé. PRÊT pour rejouer.";}
         }
+        /// <summary>Test : porte immédiatement le cœur à 800 °C (fusion).</summary>
+        public void ForceMeltdown(){if(Phase!=RepairPhase.Ready&&Phase!=RepairPhase.Complete&&!Training)Heat(1);}
         static float Clamp01(float v)=>Math.Max(0,Math.Min(1,v));
         public void SetLever(float value){if(float.IsNaN(value))return;if(JournalMode){SetJournalLever(value);return;}if(Playable&&Task==RepairTask.Lever)LeverValue=Clamp01(value);}
         public void SetValve(float value){if(float.IsNaN(value))return;if(JournalMode){SetJournalValve(value);return;}if(!Playable||Task!=RepairTask.Valve)return;

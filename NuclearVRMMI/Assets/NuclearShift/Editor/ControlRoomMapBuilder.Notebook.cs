@@ -23,6 +23,8 @@ namespace NuclearShift.Editor
             }
             AddDrawnPages(frame,book);
             book.Refresh();
+            // La tablette remplace le classeur dès que son modèle est dans le projet.
+            if(TabletInstaller.Available)TabletInstaller.Convert(frame,repairs);
         }
         // Pages dessinées sans valeurs (ControlRoomMap/Journal/Journal_page1..6.png) : RepairNotebook y écrit
         // la consigne du quart et l'avancement en direct.

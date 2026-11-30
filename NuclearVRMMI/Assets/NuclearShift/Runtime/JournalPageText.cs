@@ -106,8 +106,9 @@ namespace NuclearShift
                 case JournalControl.Sensors:
                 {
                     int done = 0;
-                    if (live) for (int i = 0; i < 3; i++) if (r.GaugeAt(i) == s.gaugeValue) done++;
-                    Line(live, done, 3).Append("Mettre les 3 capteurs sur <b>").Append(s.gaugeValue).Append("</b>");
+                    if (live) for (int i = 0; i < 3; i++) if (r.GaugeAt(i) == s.gaugeValues[i]) done++;
+                    Line(live, done, 3).Append("Capteurs : <b>A ").Append(s.gaugeValues[0]).Append("  B ").Append(s.gaugeValues[1])
+                        .Append("  C ").Append(s.gaugeValues[2]).Append("</b>");
                     Count(live, done, 3);
                     if (live)
                     {
@@ -116,7 +117,7 @@ namespace NuclearShift
                         {
                             int value = r.GaugeAt(i);
                             if (i > 0) text.Append("    ");
-                            text.Append("<color=").Append(value == s.gaugeValue ? Good : Bad).Append(">")
+                            text.Append("<color=").Append(value == s.gaugeValues[i] ? Good : Bad).Append(">")
                                 .Append((char)('A' + i)).Append(" : ").Append(value).Append("</color>");
                         }
                         text.Append("</size>");
@@ -126,15 +127,15 @@ namespace NuclearShift
 
                 case JournalControl.Pressure:
                 {
-                    int direction = live ? RepairRound.PressureDirection(r.ValveValue) : 0;
+                    int direction = live ? RepairRound.PressureDirection(r.ValveValue, s.pressureZone) : 0;
                     int done = live && direction == 0 ? 1 : 0;
-                    Line(live, done, 1).Append("Tourner la vanne jusqu'à la <b><color=").Append(Good).Append(">zone verte</color></b>");
+                    Line(live, done, 1).Append("Tourner la vanne jusqu'à la zone <b>").Append(s.PressureLabel).Append("</b>");
                     Count(live, done, 1);
                     if (live)
                     {
                         text.Append("\n<size=88%><color=").Append(done == 1 ? Good : Bad).Append(">")
                             .Append((r.ValveValue * 20).ToString("0.0")).Append(" bar</color><color=").Append(Muted).Append(">")
-                            .Append(direction > 0 ? "  — sens anti-horaire" : direction < 0 ? "  — sens horaire" : "  — 8 à 13 bar")
+                            .Append(direction > 0 ? "  — sens anti-horaire" : direction < 0 ? "  — sens horaire" : "  — dans la zone")
                             .Append("</color></size>");
                     }
                     break;

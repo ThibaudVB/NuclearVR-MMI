@@ -75,6 +75,18 @@ namespace NuclearShift
                     systems.TurnKey(0);
                     if(!repairs.Round.JournalMode)systems.TurnKey(1);
                 }
+                if (repairs.UsesTablet)
+                {
+                    // Tablette au clavier : B / N = fiche précédente / suivante. F (éditeur) = provoquer une panne.
+                    if(keyboard.bKey.wasPressedThisFrame)repairs.Tablet.Flip(-1);
+                    if(keyboard.nKey.wasPressedThisFrame)repairs.Tablet.Flip(1);
+#if UNITY_EDITOR
+                    if(keyboard.fKey.wasPressedThisFrame)repairs.Round.BreakRandomControl();
+                    // M (selon la disposition du clavier, AZERTY compris) = fusion immédiate, pour tester la séquence finale.
+                    var meltKey=keyboard.FindKeyOnCurrentKeyboardLayout("m");
+                    if(meltKey!=null&&meltKey.wasPressedThisFrame)repairs.Round.ForceMeltdown();
+#endif
+                }
                 if (systems!=null&&repairs.Round.JournalMode)
                 {
                     if(keyboard.lKey.wasPressedThisFrame)systems.TurnKey(1);

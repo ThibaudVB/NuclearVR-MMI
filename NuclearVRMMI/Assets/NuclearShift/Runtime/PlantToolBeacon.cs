@@ -4,9 +4,9 @@ using UnityEngine;
 namespace NuclearShift
 {
     /// <summary>
-    /// Gyrophare posé à côté d'un outil. Éteint par défaut ; quand il est en alerte, la lumière rouge
-    /// pulse (une pulsation par <see cref="period"/>) et un bip part au début de chaque pulsation.
-    /// Usage plus tard : PlantToolBeacon.For(RepairTask.Valve)?.SetAlert(true);
+    /// Gyrophare posé à côté d'un outil. Vert fixe tant que l'outil est conforme ; quand il est en alerte,
+    /// la lumière rouge pulse (une pulsation par <see cref="period"/>) et un bip part au début de chaque pulsation.
+    /// Piloté par RepairGameController : alerte = l'outil est déréglé (RepairRound.HasFault).
     /// En test : cocher « Alerting » dans l'Inspector pendant le Play mode.
     /// </summary>
     [DisallowMultipleComponent]
@@ -22,6 +22,10 @@ namespace NuclearShift
         [Tooltip("Durée d'une pulsation en secondes (1 = rythme classique).")]
         [Range(.5f, 2f)] public float period = 1f;
         public Color color = new Color(1f, .05f, .02f);
+        [Tooltip("Couleur fixe du gyrophare quand l'outil est conforme.")]
+        public Color okColor = new Color(.08f, 1f, .25f);
+        [Tooltip("Émission du dôme vert (outil conforme).")]
+        public float okEmission = 1.2f;
         [Tooltip("Parties du dôme qui s'illuminent.")]
         public Renderer[] lenses;
         public Light glow;
@@ -45,6 +49,17 @@ namespace NuclearShift
             foreach (var b in All) if (b != null && b.task == task) return b;
             return null;
         }
+
+        /// <summary>Gyrophare de l'outil surveillé par une fiche de la tablette (null pour les clés).</summary>
+        public static PlantToolBeacon For(JournalControl control) => control switch
+        {
+            JournalControl.Pumps => For(RepairTask.Procedure),
+            JournalControl.Power => For(RepairTask.Lever),
+            JournalControl.Fuses => For(RepairTask.Fuse),
+            JournalControl.Sensors => For(RepairTask.Sensors),
+            JournalControl.Pressure => For(RepairTask.Valve),
+            _ => null
+        };
 
         public static void SetAll(bool on)
         {
@@ -98,7 +113,7 @@ namespace NuclearShift
                 glow.color = color;
                 glow.range = glowRange;
                 glow.intensity = peakIntensity * level;
-                glow.enabled = level > .01f;
+                glow.enabled = alerting && level > .01f;
             }
             if (lenses == null) return;
             block ??= new MaterialPropertyBlock();
@@ -106,9 +121,18 @@ namespace NuclearShift
             {
                 if (lens == null) continue;
                 lens.GetPropertyBlock(block);
-                // Éteint : verre rouge profond et net. Allumé : rouge saturé, sans virer au blanc.
-                block.SetColor(EmissionId, color * Mathf.Lerp(idleEmission, peakEmission, level));
-                block.SetColor(BaseColorId, Color.Lerp(new Color(.5f, .012f, .006f), color, level));
+                if (alerting)
+                {
+                    // Alerte : rouge saturé qui pulse, sans virer au blanc.
+                    block.SetColor(EmissionId, color * Mathf.Lerp(idleEmission, peakEmission, level));
+                    block.SetColor(BaseColorId, Color.Lerp(new Color(.5f, .012f, .006f), color, level));
+                }
+                else
+                {
+                    // Outil conforme : vert fixe.
+                    block.SetColor(EmissionId, okColor * okEmission);
+                    block.SetColor(BaseColorId, okColor * .6f);
+                }
                 lens.SetPropertyBlock(block);
             }
         }

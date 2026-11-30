@@ -122,8 +122,17 @@ namespace NuclearShift
             // In-game clock: the shift runs from 23:00 to dawn at 06:30.
             float hours=23+r.Elapsed/RepairRound.ShiftDuration*7.5f;int hh=(int)hours%24,mm=(int)((hours-(int)hours)*60);
             Line("FUSION DU CŒUR",new Vector3(0,.30f,0),1.6f,new Color(1,.18f,.08f),FontStyles.Bold);
+            if(r.JournalMode)
+            {
+                // Partie tablette : horloge 6:55 → 7:00 sur les 3 rounds.
+                Line($"La centrale a explosé à {RepairTablet.WallClock(RepairTablet.WallClockSeconds(r))}.",new Vector3(0,.10f,0),.62f,new Color(.95f,.9f,.85f),FontStyles.Normal);
+                Line($"Round {r.JournalRound+1} / {RepairRound.RoundsPerShift}  •  {r.Repaired} pannes réparées.",new Vector3(0,-.02f,0),.5f,new Color(.8f,.78f,.75f),FontStyles.Normal);
+            }
+            else
+            {
             Line($"La centrale a explosé à {hh:00} h {mm:00}.",new Vector3(0,.10f,0),.62f,new Color(.95f,.9f,.85f),FontStyles.Normal);
             Line($"Vous avez tenu {(int)r.Elapsed/60} min {(int)r.Elapsed%60:00} s avant l'aube.",new Vector3(0,-.02f,0),.5f,new Color(.8f,.78f,.75f),FontStyles.Normal);
+            }
             Line("Appuyez sur PRÊT pour reprendre le quart.",new Vector3(0,-.24f,0),.46f,new Color(.55f,1,.6f),FontStyles.Normal);
             SetLayer(panel.transform,endScreenLayer);spawned.Add(panel);
         }
