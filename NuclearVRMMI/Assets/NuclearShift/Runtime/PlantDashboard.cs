@@ -5,6 +5,8 @@ using UnityEngine.UI;
 
 namespace NuclearShift
 {
+    // ANCIEN JEU DE GESTION (puissance, diesel, fuites) : ne tourne plus. Le jeu actif est RepairRound / RepairGameController.
+    // Composant désactivé dans la scène NuclearPlant.
     public enum PlantMetric { Temperature, Pressure, Coolant, Integrity, Generation, Electrical, Battery, Fuel, Reserve, Delivery }
 
     [Serializable]

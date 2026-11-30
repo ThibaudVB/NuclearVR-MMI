@@ -4,7 +4,7 @@ using UnityEngine;
 namespace NuclearShift
 {
     /// <summary>
-    /// Core at 100 %: lights fail, the reactor building outside explodes (flash first, blast a moment later),
+    /// Reactor at 800 °C: lights fail, the reactor building outside explodes (flash first, blast a moment later),
     /// the control-room windows shatter, then a final white blast and the end screen.
     /// Everything is restored when PRÊT starts a new shift.
     /// </summary>
@@ -119,11 +119,11 @@ namespace NuclearShift
             var cam=playerCamera.transform;var forward=Vector3.ProjectOnPlane(cam.forward,Vector3.up);if(forward.sqrMagnitude<.01f)forward=Vector3.forward;forward.Normalize();
             panel=new GameObject("MeltdownEndScreen");panel.transform.SetPositionAndRotation(cam.position+forward*1.7f+Vector3.up*.05f,Quaternion.LookRotation(forward));
             var r=game.Round;
-            // In-game clock: the shift runs from 23:00 to dawn at 06:30.
-            float hours=23+r.Elapsed/RepairRound.ShiftDuration*7.5f;int hh=(int)hours%24,mm=(int)((hours-(int)hours)*60);
             Line("FUSION DU CŒUR",new Vector3(0,.30f,0),1.6f,new Color(1,.18f,.08f),FontStyles.Bold);
-            Line($"La centrale a explosé à {hh:00} h {mm:00}.",new Vector3(0,.10f,0),.62f,new Color(.95f,.9f,.85f),FontStyles.Normal);
-            Line($"Vous avez tenu {(int)r.Elapsed/60} min {(int)r.Elapsed%60:00} s avant l'aube.",new Vector3(0,-.02f,0),.5f,new Color(.8f,.78f,.75f),FontStyles.Normal);
+            // Wall clock: the shift runs from 6:55:00 to 7:00:00.
+            Line($"La centrale a explosé à {RepairRound.ClockShort(r.Elapsed)}.",new Vector3(0,.10f,0),.62f,new Color(.95f,.9f,.85f),FontStyles.Normal);
+            float left=RepairRound.ShiftDuration-r.Elapsed;
+            Line($"Il restait {(int)left/60} min {(int)left%60:00} s avant la relève de 7h00.",new Vector3(0,-.02f,0),.5f,new Color(.8f,.78f,.75f),FontStyles.Normal);
             Line("Appuyez sur PRÊT pour reprendre le quart.",new Vector3(0,-.24f,0),.46f,new Color(.55f,1,.6f),FontStyles.Normal);
             SetLayer(panel.transform,endScreenLayer);spawned.Add(panel);
         }

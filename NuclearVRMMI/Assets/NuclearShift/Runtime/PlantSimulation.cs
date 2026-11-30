@@ -2,6 +2,8 @@ using System;
 
 namespace NuclearShift
 {
+    // ANCIEN JEU DE GESTION (puissance, diesel, fuites) : ne tourne plus. Le jeu actif est RepairRound / RepairGameController.
+    // Gardé seulement pour les types PlantAction / PlantControl encore utilisés par PlantGameController.
     public enum ShiftResult { Ready, Running, Survived, SafeShutdown, ContainmentFailure }
     public enum PlantControl { Power, Cooling, Turbine }
     public enum PlantAction { BeginShift, StartDiesel, Repair, InjectWater, Scram, BeginTutorial }

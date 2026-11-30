@@ -24,10 +24,12 @@ namespace NuclearShift
         {
             base.OnSelectEntered(args);
             hand = args.interactorObject;
+            if (Repairs != null) Repairs.Round.LeverHeld = true;
             previousHandAngle = HandAngle();
             drivenAngle = Mathf.Lerp(-40, 40, Value);
         }
-        protected override void OnSelectExited(SelectExitEventArgs args) { hand = null; base.OnSelectExited(args); }
+        protected override void OnSelectExited(SelectExitEventArgs args) { hand = null; if (Repairs != null) Repairs.Round.LeverHeld = false; base.OnSelectExited(args); }
+        RepairGameController Repairs => game != null && game.repairs != null && game.repairs.enabled ? game.repairs : null;
         float HandAngle()
         {
             Vector3 p = transform.InverseTransformPoint(hand.GetAttachTransform(this).position);

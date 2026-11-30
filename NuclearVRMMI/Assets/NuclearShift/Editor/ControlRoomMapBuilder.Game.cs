@@ -39,7 +39,7 @@ namespace NuclearShift.Editor
                 if(obj!=rig.gameObject&&obj.GetComponent<UnityEngine.XR.Interaction.Toolkit.XRInteractionManager>()==null&&obj.GetComponent<UnityEngine.EventSystems.EventSystem>()==null)obj.SetActive(false);
             root=new GameObject("SalleDeControle").transform;
             plant=root.gameObject.AddComponent<PlantGameController>();repairs=root.gameObject.AddComponent<RepairGameController>();systems=root.gameObject.AddComponent<RepairMapSystems>();plant.repairs=repairs;systems.game=repairs;
-            repairs.backupProcedure=true;repairs.segmentPowerGauge=true;repairs.Configure();
+
             repairs.needles=new Transform[5];repairs.gaugeReadouts=new TMP_Text[5];repairs.stationLamps=new Renderer[5];repairs.switchHandles=new Transform[3];repairs.fuses=new RepairFuse[4];
             systems.keys=new Transform[2];systems.pumpLamps=new Renderer[3];
             font=AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/VRTemplateAssets/Fonts/Inter/Inter-Regular SDF.asset");click=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/VRTemplateAssets/Audio/Button_22_click.wav");

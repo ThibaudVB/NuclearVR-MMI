@@ -31,8 +31,8 @@ namespace NuclearShift
             {
                 if(input!=null && input.game!=null)
                 {
-                    var r=input.game.Round;int i=input.index,step=i==0?1:i==2?2:3;
-                    return input.game.backupProcedure?r.IsPumpOn(i):r.Task==RepairTask.Procedure&&r.Step>=step;
+                    var r=input.game.Round;int i=input.index;
+                    return i>=0&&i<r.PumpOn.Length&&r.PumpOn[i];
                 }
                 if(auxiliary!=null&&auxiliary.systems!=null)return auxiliary.systems.KeyTurned[auxiliary.action==RepairAuxAction.KeyOne?0:1];
                 return false;

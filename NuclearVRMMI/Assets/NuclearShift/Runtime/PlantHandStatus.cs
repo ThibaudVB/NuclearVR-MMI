@@ -5,6 +5,8 @@ using UnityEngine.XR.Hands;
 
 namespace NuclearShift
 {
+    // ANCIEN JEU DE GESTION (puissance, diesel, fuites) : ne tourne plus. Le jeu actif est RepairRound / RepairGameController.
+    // Composant désactivé dans la scène NuclearPlant.
     public sealed class PlantHandStatus : MonoBehaviour
     {
         public PlantGameController game;

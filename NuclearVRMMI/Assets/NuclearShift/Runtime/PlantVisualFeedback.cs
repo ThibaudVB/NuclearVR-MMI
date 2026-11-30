@@ -39,7 +39,6 @@ namespace NuclearShift
         PlantFeedbackResult result;
         bool hovered,held,initialized;
         bool isFuse;
-        int observedScore;
         const int Segments=28;
         readonly Vector3[] circle=new Vector3[Segments+1];
         public PlantFeedbackResult LastResult=>result;
@@ -92,7 +91,7 @@ namespace NuclearShift
             input=GetComponent<RepairInputButton>();valve=GetComponent<RepairValve>();lever=GetComponent<PlantLever>();
             slider=GetComponent<RepairFlowSlider>();push=GetComponent<PlantPushButton>();auxiliary=GetComponent<RepairAuxButton>();
             game=input!=null?input.game:valve!=null?valve.game:lever!=null&&lever.game!=null?lever.game.repairs:socket!=null?socket.game:GetComponentInParent<RepairGameController>();
-            isFuse=GetComponent<RepairFuse>()!=null;observedScore=game!=null?game.Round.Score:0;
+            isFuse=GetComponent<RepairFuse>()!=null;
             Transform visual=push!=null&&push.cap!=null?push.cap:input!=null&&input.cap!=null?input.cap:auxiliary!=null&&auxiliary.cap!=null?auxiliary.cap:valve!=null&&valve.wheel!=null?valve.wheel:lever!=null&&lever.handle!=null?lever.handle:slider!=null&&slider.grip!=null?slider.grip:transform;
             surfaces=visual.GetComponentsInChildren<Renderer>(true).Where(r=>!(r is LineRenderer)&&r.GetComponent<TMPro.TMP_Text>()==null).ToArray();
             if(socket!=null&&game!=null&&game.socketRim!=null)surfaces=new[]{game.socketRim};
@@ -142,9 +141,6 @@ namespace NuclearShift
         void SocketHover(HoverEnterEventArgs args)
         {
             hovered=true;
-            var fuse=args.interactableObject.transform.GetComponent<RepairFuse>();
-            if(fuse!=null&&game!=null&&game.Round.Playable&&game.Round.Task==RepairTask.Fuse)
-                {if(fuse.color!=game.Round.FuseColor)Show(PlantFeedbackResult.Rejected);else pulseUntil=0;}
         }
         void SocketUnhover(HoverExitEventArgs args){hovered=socket!=null&&socket.hasHover;}
         void SocketSelect(SelectEnterEventArgs args)=>Show(PlantFeedbackResult.Accepted);
@@ -156,10 +152,8 @@ namespace NuclearShift
         {
             if(game==null)return true;
             var round=game.Round;
-            if(input!=null)return round.Playable&&round.Task==input.task;
-            if(valve!=null)return round.Playable&&round.Task==RepairTask.Valve;
-            if(lever!=null)return round.Playable&&round.Task==RepairTask.Lever;
-            if(isFuse||socket!=null)return round.Playable&&round.Task==RepairTask.Fuse;
+            // Every instrument can be used during a game: nothing tells which one is broken.
+            if(input!=null||valve!=null||lever!=null||isFuse||socket!=null)return round.Running;
             if(push!=null)return round.Phase==RepairPhase.Ready||round.Phase==RepairPhase.Complete||round.Training;
             if(auxiliary!=null)
             {
@@ -172,11 +166,6 @@ namespace NuclearShift
         void LateUpdate()
         {
             if(badge==null)return;
-            if(game!=null&&game.Round.Score!=observedScore)
-            {
-                if(game.Round.Score>observedScore&&((lever!=null&&game.Round.Task==RepairTask.Lever)||(valve!=null&&game.Round.Task==RepairTask.Valve)))Show(PlantFeedbackResult.Accepted);
-                observedScore=game.Round.Score;
-            }
             bool available=Relevant(),flash=IsShowingResult;
             bool selected=held||desktopHeld,pointed=hovered||desktopHovered;
             // No perpetual highlighting: relevant controls reveal themselves on actual hover, selection or action.
@@ -190,13 +179,10 @@ namespace NuclearShift
             float settle=flash?1+Mathf.Clamp01((pulseUntil-Time.unscaledTime-.4f)*4)*.12f:1;
             badge.localScale=Vector3.one;radius=size*settle;
             Color color=flash?result==PlantFeedbackResult.Accepted?new Color(.25f,1,.48f):result==PlantFeedbackResult.Rejected?new Color(1,.22f,.1f):new Color(1,.68f,.2f):selected?new Color(.9f,1,1):available?new Color(.25f,.85f,1):new Color(.6f,.64f,.68f);
-            bool precision=game!=null&&game.Round.Playable&&((lever!=null&&game.Round.Task==RepairTask.Lever)||(valve!=null&&game.Round.Task==RepairTask.Valve));
-            bool inTarget=precision&&(lever!=null?game.Round.LeverValue>=.45f&&game.Round.LeverValue<=.6f:game.Round.ValveValue>=.4f&&game.Round.ValveValue<=.65f);
-            if(selected&&precision&&!flash)color=inTarget?new Color(.3f,1,.5f):new Color(1,.68f,.2f);
+            // No target zone shown while holding the lever or the valve: the target is on the tablet.
             Tint(color);
             Progress=0;
-            if(game!=null&&game.Round.Playable&&game.Round.HoldTarget>0&&((lever!=null&&game.Round.Task==RepairTask.Lever)||(valve!=null&&game.Round.Task==RepairTask.Valve)))Progress=Mathf.Clamp01(game.Round.Hold/game.Round.HoldTarget);
-            float arc=selected&&precision&&inTarget?Mathf.Max(.06f,Progress):1;
+            const float arc=1;
             for(int i=0;i<=Segments;i++){float a=(90-360*arc*i/Segments)*Mathf.Deg2Rad;circle[i]=new Vector3(Mathf.Cos(a),Mathf.Sin(a),0)*radius;}
             ring.loop=arc>=1;ring.positionCount=circle.Length;ring.SetPositions(circle);ring.enabled=true;ring.startColor=ring.endColor=color;SetInk(ring,color);
             ring.widthMultiplier=selected?.003f:.002f;
@@ -204,7 +190,6 @@ namespace NuclearShift
             if(flash&&result==PlantFeedbackResult.Accepted)Symbol(mark,color,new Vector3(-.5f,0),new Vector3(-.12f,-.38f),new Vector3(.58f,.45f));
             else if(flash&&result==PlantFeedbackResult.Rejected){Symbol(mark,color,new Vector3(-.4f,-.4f),new Vector3(.4f,.4f));Symbol(second,color,new Vector3(-.4f,.4f),new Vector3(.4f,-.4f));}
             else if(flash&&result==PlantFeedbackResult.Unavailable)Symbol(mark,color,new Vector3(-.45f,0),new Vector3(.45f,0));
-            else if(selected&&precision&&!inTarget)Symbol(mark,color,new Vector3(-.4f,0),new Vector3(.4f,0));
             else if(selected)Symbol(mark,color,new Vector3(0,-.35f),new Vector3(0,.35f));
         }
         void Tint(Color color)

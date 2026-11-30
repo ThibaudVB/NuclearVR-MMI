@@ -1,190 +1,292 @@
 ﻿using System;
 namespace NuclearShift
 {
+    /// <summary>The five instruments of the work plan (order kept: scene buttons store it as an int).</summary>
     public enum RepairTask { Lever, Procedure, Fuse, Sensors, Valve }
-    public enum RepairPhase { Ready, Briefing, Active, Success, Failed, Complete, Tutorial }
+    public enum RepairPhase { Ready, Active, Tutorial, Complete }
+
     /// <summary>
-    /// Night shift until dawn. Faults arrive faster and faster in random order; every second a fault stays
-    /// open heats the core, an ignored fault makes it surge. Core at 100 % = meltdown (the station explodes).
-    /// The number of repairs is never announced: only the core temperature and the time to dawn are shown.
+    /// Shift from 6:55 to 7:00. Each instrument has a good state (drawn at random each game, shown on the tablet).
+    /// While at least one instrument is not in its good state the reactor heats up; it only cools when all five are good.
+    /// Instruments break on their own, more often near 7:00, and one left broken too long breaks its neighbour.
+    /// 7:00 before 800 °C = victory, 800 °C before 7:00 = explosion.
+    /// See "Nuclear Shift — Boucle de jeu &amp; équilibrage" (MVP 1).
     /// </summary>
     public sealed class RepairRound
     {
-        public const float ShiftDuration=300;
-        public const int TutorialTasks=5;
-        public RepairPhase Phase {get;private set;}
-        public RepairTask Task {get;private set;}
-        /// <summary>Faults handled so far (internal: drives difficulty, never displayed during play).</summary>
-        public int Round {get;private set;}
-        public int Score {get;private set;}
-        public int Step {get;private set;}
-        public float Remaining {get;private set;}
-        public float Deadline {get;private set;}
-        public float Hold {get;private set;}
-        public float ShiftRemaining {get;private set;}=ShiftDuration;
-        public bool Won {get;private set;}
-        public bool Meltdown {get;private set;}
-        /// <summary>Core heat, 0 = cold, 1 = meltdown.</summary>
-        public float Core {get;private set;}
-        public float PeakCore {get;private set;}
-        public bool ScramUsed {get;private set;}
-        public float ScramProtection {get;private set;}
-        public float LeverValue {get;private set;}=.5f;
-        public float ValveValue {get;private set;}=.5f;
-        public int FuseColor {get;private set;}
-        public int FaultySensor {get;private set;}
-        public bool Training {get;private set;}
-        public bool BackupProcedure {get;set;}
-        public bool UsesSegmentGauge {get;set;}
-        /// <summary>Fixed task order and colours, for automated checks.</summary>
-        public bool Deterministic {get;set;}
-        public string Feedback {get;private set;}="Choisir PRÊT ou TUTORIEL.";
-        public float Elapsed=>ShiftDuration-ShiftRemaining;
-        /// <summary>Difficulty 0..1, reached after about fourteen faults.</summary>
-        public float Intensity=>Training?0:Math.Min(1f,Round/14f);
-        public float HoldTarget=>Task==RepairTask.Lever?(Training?3f:Lerp(3f,1.8f,Intensity)):Task==RepairTask.Valve?(Training?2.5f:Lerp(2.5f,1.5f,Intensity)):0;
-        public bool Playable=>Phase==RepairPhase.Active||Phase==RepairPhase.Tutorial;
-        public bool Running=>Phase!=RepairPhase.Ready&&Phase!=RepairPhase.Complete;
-        float transition,leverClock;
-        bool valveMoved;
-        float valveTravel;
-        Random rng=new Random();
-        int bagIndex=5;
-        readonly RepairTask[] bag={RepairTask.Lever,RepairTask.Procedure,RepairTask.Fuse,RepairTask.Sensors,RepairTask.Valve};
-        static float Lerp(float a,float b,float t)=>a+(b-a)*Math.Max(0,Math.Min(1,t));
+        // ---- Balancing (values from the design document) ----
+        public const float ShiftDuration = 300;          // 6:55:00 -> 7:00:00
+        public const int StartHour = 6, StartMinute = 55;
+        public const float StartTemperature = 600;
+        public const int StartBroken = 3;
+        public const float MeltdownTemperature = 800;
+        public const float NominalTemperature = 500;     // floor
+        public const float HeatPerBrokenStart = .2f;     // °C/s per broken instrument at 6:55
+        public const float HeatPerBrokenEnd = .6f;       // ... at 7:00
+        public const float CoolingRate = 3.5f;           // °C/s when everything is good
+        public const float BreakIntervalStart = 30;      // mean seconds between two breakdowns at 6:55
+        public const float BreakIntervalEnd = 18;        // ... at 7:00
+        public const float CascadeDelayStart = 45;       // a broken instrument breaks its neighbour after this long
+        public const float CascadeDelayEnd = 40;
+        public const float ScramCooling = 60;
+        public const float ScramFreeze = 8;
+        public const float WarningTemperature = 700;     // heartbeat
+        public const float CriticalTemperature = 750;    // siren, red lights
+        /// <summary>Who breaks whom: Power -> Pumps -> Valve -> Power, Fuse <-> Sensors.</summary>
+        public static readonly int[] CascadeLinks = { (int)RepairTask.Procedure, (int)RepairTask.Valve, (int)RepairTask.Sensors, (int)RepairTask.Fuse, (int)RepairTask.Lever };
+
+        // ---- Instrument states ----
+        public const int Instruments = 5, States = 3;
+        public static readonly float[] LeverStates = { .25f, .5f, .75f };   // BAS · MILIEU · HAUT
+        public const float LeverTolerance = .08f;
+        public static readonly float[] ValveStates = { .25f, .5f, .75f };   // 5 · 10 · 15 bar (valve value x 20)
+        public const float ValveTolerance = .075f;                          // ±1.5 bar
+        public static readonly string[] InstrumentNames = { "PUISSANCE", "POMPES", "FUSIBLE", "CAPTEURS", "VANNE" };
+        public static readonly string[][] StateNames =
+        {
+            new[] { "BAS 25 %", "MILIEU 50 %", "HAUT 75 %" },
+            new[] { "P1 COUPÉE", "P2 COUPÉE", "P3 COUPÉE" },
+            new[] { "ROUGE", "BLEU", "VERT" },
+            new[] { "RÉFÉRENCE T1", "RÉFÉRENCE T2", "RÉFÉRENCE SECOURS" },
+            new[] { "BASSE 5 bar", "MOYENNE 10 bar", "HAUTE 15 bar" },
+        };
+
+        public RepairPhase Phase { get; private set; }
+        public bool Training { get; private set; }
+        public bool Won { get; private set; }
+        public bool Meltdown { get; private set; }
+        public float Elapsed { get; private set; }
+        public float Temperature { get; private set; } = NominalTemperature;
+        public float PeakTemperature { get; private set; }
+        public bool ScramUsed { get; private set; }
+        public float ScramProtection { get; private set; }
+        public string Feedback { get; private set; } = "Choisir PRÊT ou TUTORIEL.";
+        /// <summary>Fixed seed for automated checks (null = random game).</summary>
+        public int? Seed { get; set; }
+
+        /// <summary>Good state of each instrument for this game (0, 1 or 2). Never changes during a game.</summary>
+        public readonly int[] GoodState = new int[Instruments];
+        /// <summary>Current state of each instrument (0, 1, 2, or -1 when it is in none of them).</summary>
+        public readonly int[] CurrentState = new int[Instruments];
+        /// <summary>Elapsed time when each instrument last became broken (or last broke its neighbour); -1 when good.</summary>
+        public readonly float[] BrokenSince = new float[Instruments];
+
+        // Raw instrument values, written by the instruments and by breakdowns.
+        public float LeverValue { get; private set; } = .5f;
+        public float ValveValue { get; private set; } = .5f;
+        public readonly bool[] PumpOn = { true, true, true };
+        /// <summary>Fuse colour in the socket (0 red, 1 blue, 2 green, 3 yellow), -1 = empty.</summary>
+        public int FuseInSocket { get; private set; } = -1;
+        /// <summary>Lit sensor reference: 0 T1, 1 T2, 2 SECOURS.</summary>
+        public int SensorRef { get; private set; }
+        /// <summary>Incremented when the game itself moves the fuse (start, breakdown): the socket then follows.</summary>
+        public int FuseVersion { get; private set; }
+        public bool LeverHeld { get; set; }
+        public bool ValveHeld { get; set; }
+
+        /// <summary>Raised when an instrument goes back to its good state (index = RepairTask).</summary>
+        public event Action<int> InstrumentFixed;
+        /// <summary>Raised when an instrument breaks (on its own, by cascade, or at start).</summary>
+        public event Action<int> InstrumentBroken;
+
+        /// <summary>Incremented at every start: lets displays know the tablet changed.</summary>
+        public int GameNumber { get; private set; }
+        public int Repairs { get; private set; }
+        public int Cascades { get; private set; }
+        public float Progress => Math.Min(1, Elapsed / ShiftDuration);
+        public bool Running => Phase == RepairPhase.Active || Phase == RepairPhase.Tutorial;
+        public bool Playable => Running;
+        public bool IsBroken(int i) => CurrentState[i] != GoodState[i];
+        public int BrokenCount { get { int n = 0; for (int i = 0; i < Instruments; i++) if (IsBroken(i)) n++; return n; } }
+        public float HeatPerBroken => Lerp(HeatPerBrokenStart, HeatPerBrokenEnd, Progress);
+        public float BreakInterval => Lerp(BreakIntervalStart, BreakIntervalEnd, Progress);
+        public float CascadeDelay => Lerp(CascadeDelayStart, CascadeDelayEnd, Progress);
+        public string ClockText => Clock(Elapsed);
+        public string GoodStateName(int i) => StateNames[i][GoodState[i]];
+
+        Random rng = new Random();
+        float nextBreak, driftClock;
+
+        static float Lerp(float a, float b, float t) => a + (b - a) * Math.Max(0, Math.Min(1, t));
+        static float Clamp01(float v) => Math.Max(0, Math.Min(1, v));
+        /// <summary>Wall clock from 6:55:00, e.g. "06:58:12".</summary>
+        public static string Clock(float elapsed)
+        {
+            int s = StartHour * 3600 + StartMinute * 60 + (int)Math.Floor(Math.Max(0, elapsed));
+            return $"{s / 3600:00}:{s / 60 % 60:00}:{s % 60:00}";
+        }
+        /// <summary>Short form for sentences, e.g. "6h59:12".</summary>
+        public static string ClockShort(float elapsed)
+        {
+            int s = StartHour * 3600 + StartMinute * 60 + (int)Math.Floor(Math.Max(0, elapsed));
+            return $"{s / 3600}h{s / 60 % 60:00}:{s % 60:00}";
+        }
 
         public void Start(bool training)
         {
-            Training=training;Round=Score=Step=0;Hold=0;Won=Meltdown=ScramUsed=false;ScramProtection=0;ShiftRemaining=ShiftDuration;
-            Core=PeakCore=training?0:.15f;rng=Deterministic?new Random(1234):new Random();bagIndex=5;
-            Task=NextTask();Brief();
+            rng = Seed.HasValue ? new Random(Seed.Value) : new Random();
+            GameNumber++;
+            Training = training; Won = Meltdown = ScramUsed = false; ScramProtection = 0;
+            Elapsed = 0; Temperature = PeakTemperature = StartTemperature; Repairs = Cascades = 0; driftClock = 0;
+            for (int i = 0; i < Instruments; i++) GoodState[i] = rng.Next(States);
+            // Everything starts good, then three instruments (at random) are knocked out of their state.
+            LeverValue = LeverStates[GoodState[0]];
+            SetPumpsToState(GoodState[1]);
+            FuseInSocket = GoodState[2];
+            SensorRef = GoodState[3];
+            ValveValue = ValveStates[GoodState[4]];
+            for (int i = 0; i < Instruments; i++) { CurrentState[i] = GoodState[i]; BrokenSince[i] = -1; }
+            FuseVersion++;
+            Phase = training ? RepairPhase.Tutorial : RepairPhase.Active;
+            var order = new[] { 0, 1, 2, 3, 4 };
+            for (int i = order.Length - 1; i > 0; i--) { int j = rng.Next(i + 1); (order[i], order[j]) = (order[j], order[i]); }
+            for (int i = 0; i < StartBroken; i++) Break(order[i]);
+            nextBreak = NextBreakDelay();
+            Feedback = training
+                ? "TUTORIEL : faire défiler la tablette et remettre chaque instrument dans son bon état."
+                : "Comparer chaque instrument avec la tablette. Tant que ce n'est pas bon, ça chauffe.";
         }
-        RepairTask NextTask()
+
+        float NextBreakDelay()
         {
-            if(Training||Deterministic)return (RepairTask)(Round%5);
-            if(bagIndex>=bag.Length)
-            {
-                var last=Round>0?Task:(RepairTask)(-1);
-                for(int i=bag.Length-1;i>0;i--){int j=rng.Next(i+1);var t=bag[i];bag[i]=bag[j];bag[j]=t;}
-                if(bag[0]==last){var t=bag[0];bag[0]=bag[bag.Length-1];bag[bag.Length-1]=t;}
-                bagIndex=0;
-            }
-            return bag[bagIndex++];
+            // Exponential law around the mean interval.
+            double u = rng.NextDouble();
+            return (float)(-Math.Log(1 - u * .999) * BreakInterval);
         }
-        void Brief()
-        {
-            Step=0;Hold=0;valveMoved=false;valveTravel=0;
-            FuseColor=Deterministic||Training?Round%4:rng.Next(4);
-            FaultySensor=Deterministic||Training?Round%3:rng.Next(3);
-            if(Task==RepairTask.Lever)LeverValue=Deterministic||Training||rng.Next(2)==0?.15f:.9f;
-            if(Task==RepairTask.Valve)ValveValue=.15f;
-            // 24 s at first, 8.5 % less per fault, never below 9 s.
-            Deadline=Remaining=Training?999:Math.Max(9f,24f*(float)Math.Pow(.915,Round));
-            Phase=RepairPhase.Briefing;transition=Training?2.5f:Lerp(1.6f,.6f,Intensity);
-            Feedback="ALERTE — "+Instruction;
-        }
+
         public void Tick(float dt)
         {
-            if(dt<=0||float.IsNaN(dt)||float.IsInfinity(dt))return;
-            dt=Math.Min(dt,.1f);
-            if(!Running)return;
-            if(!Training)
+            if (dt <= 0 || float.IsNaN(dt) || float.IsInfinity(dt) || !Running) return;
+            dt = Math.Min(dt, .1f);
+            if (Training)
             {
-                ShiftRemaining=Math.Max(0,ShiftRemaining-dt);
-                if(ShiftRemaining<=0){Phase=RepairPhase.Complete;Won=true;Feedback="L'AUBE SE LÈVE — la centrale a tenu toute la nuit. PRÊT pour rejouer.";return;}
-                if(ScramProtection>0)ScramProtection=Math.Max(0,ScramProtection-dt);
-                // An open fault heats the core; between faults it slowly cools.
-                if(Phase==RepairPhase.Active&&ScramProtection<=0)Heat(dt*Lerp(.009f,.019f,Intensity));
-                else Core=Math.Max(0,Core-dt*.006f);
-                if(Meltdown)return;
+                // No heat, no clock, no new breakdowns: the tutorial ends when all five are good.
+                UpdateStates();
+                if (BrokenCount == 0) { Phase = RepairPhase.Complete; Won = true; Feedback = "TUTORIEL TERMINÉ — PRÊT pour jouer."; }
+                return;
             }
-            if(Phase==RepairPhase.Briefing||Phase==RepairPhase.Success||Phase==RepairPhase.Failed)
+            Elapsed += dt;
+            if (Elapsed >= ShiftDuration) { Elapsed = ShiftDuration; Phase = RepairPhase.Complete; Won = true; Feedback = "7h00 — la relève arrive, la centrale a tenu."; return; }
+            Drift(dt);
+            UpdateStates();
+            // Temperature: depends only on how many instruments are broken right now.
+            if (ScramProtection > 0) ScramProtection = Math.Max(0, ScramProtection - dt);
+            int n = BrokenCount;
+            if (n > 0) { if (ScramProtection <= 0) Temperature += n * HeatPerBroken * dt; }
+            else Temperature = Math.Max(NominalTemperature, Temperature - CoolingRate * dt);
+            PeakTemperature = Math.Max(PeakTemperature, Temperature);
+            if (Temperature >= MeltdownTemperature)
             {
-                transition-=dt;if(transition>0)return;
-                if(Phase==RepairPhase.Briefing){Phase=Training?RepairPhase.Tutorial:RepairPhase.Active;Feedback=Instruction;return;}
-                if(Training&&Round>=TutorialTasks){Phase=RepairPhase.Complete;Won=true;Feedback="TUTORIEL TERMINÉ — PRÊT pour jouer.";return;}
-                Task=NextTask();Brief();return;
+                Temperature = MeltdownTemperature; Meltdown = true; Won = false; Phase = RepairPhase.Complete;
+                Feedback = "La centrale a explosé à " + ClockShort(Elapsed) + ". PRÊT pour rejouer."; return;
             }
-            if(!Playable)return;
-            if(!Training)
+            // Random breakdowns, more frequent near 7:00.
+            nextBreak -= dt;
+            if (nextBreak <= 0) { BreakRandomGood(); nextBreak = NextBreakDelay(); }
+            // Cascade: an instrument left broken too long breaks its neighbour, then its counter restarts.
+            for (int i = 0; i < Instruments; i++)
             {
-                Remaining-=dt;
-                if(Remaining<=0)
+                if (!IsBroken(i) || Elapsed - BrokenSince[i] < CascadeDelay) continue;
+                BrokenSince[i] = Elapsed;
+                int neighbour = CascadeLinks[i];
+                if (!IsBroken(neighbour)) { Break(neighbour); Cascades++; }
+            }
+        }
+
+        // Near 7:00 the lever and the valve creep while they are held.
+        void Drift(float dt)
+        {
+            float k = Progress;
+            if (k < .5f) return;
+            driftClock += dt;
+            float amount = (float)Math.Sin(driftClock * 1.9) * .12f * (k - .5f) * 2 * dt;
+            if (LeverHeld) LeverValue = Clamp01(LeverValue + amount);
+            if (ValveHeld) ValveValue = Clamp01(ValveValue - amount);
+        }
+
+        void BreakRandomGood()
+        {
+            int good = Instruments - BrokenCount;
+            if (good == 0) return;
+            int pick = rng.Next(good);
+            for (int i = 0; i < Instruments; i++) if (!IsBroken(i) && pick-- == 0) { Break(i); return; }
+        }
+
+        /// <summary>Puts a good instrument into one of its two bad states (the fuse is ejected).</summary>
+        void Break(int i)
+        {
+            int bad = (GoodState[i] + 1 + rng.Next(States - 1)) % States;
+            switch ((RepairTask)i)
+            {
+                case RepairTask.Lever: LeverValue = LeverStates[bad]; break;
+                case RepairTask.Procedure: SetPumpsToState(bad); break;
+                case RepairTask.Fuse: FuseInSocket = -1; FuseVersion++; break;
+                case RepairTask.Sensors: SensorRef = bad; break;
+                case RepairTask.Valve: ValveValue = ValveStates[bad]; break;
+            }
+            UpdateStates();
+        }
+
+        void SetPumpsToState(int off) { for (int p = 0; p < PumpOn.Length; p++) PumpOn[p] = p != off; }
+
+        int ReadState(int i)
+        {
+            switch ((RepairTask)i)
+            {
+                case RepairTask.Lever: return Zone(LeverValue, LeverStates, LeverTolerance);
+                case RepairTask.Procedure:
                 {
-                    Remaining=0;Round++;Phase=RepairPhase.Failed;transition=Lerp(1.6f,.6f,Intensity);
-                    Feedback="PANNE NON TRAITÉE — le cœur s'emballe !";
-                    Heat(.20f+.08f*Intensity);return;
+                    int off = -1, count = 0;
+                    for (int p = 0; p < PumpOn.Length; p++) if (!PumpOn[p]) { off = p; count++; }
+                    return count == 1 ? off : -1;
                 }
+                case RepairTask.Fuse: return FuseInSocket >= 0 && FuseInSocket < States ? FuseInSocket : -1;
+                case RepairTask.Sensors: return SensorRef;
+                default: return Zone(ValveValue, ValveStates, ValveTolerance);
             }
-            if(Task==RepairTask.Lever)
+        }
+        static int Zone(float value, float[] centers, float tolerance)
+        {
+            for (int s = 0; s < centers.Length; s++) if (Math.Abs(value - centers[s]) <= tolerance) return s;
+            return -1;
+        }
+
+        /// <summary>Reads every instrument, tracks when it broke and reports repairs.</summary>
+        public void UpdateStates()
+        {
+            for (int i = 0; i < Instruments; i++)
             {
-                // Late in the night the power lever creeps on its own: it has to be held, not just set.
-                leverClock+=dt;if(!Training&&Intensity>.2f)LeverValue=Clamp01(LeverValue+(float)Math.Sin(leverClock*1.9)*.10f*Intensity*dt);
-                if(LeverValue>=.45f&&LeverValue<=.6f)Hold+=dt;else Hold=Math.Max(0,Hold-dt*2);if(Hold>=HoldTarget)Win();
+                bool wasBroken = CurrentState[i] != GoodState[i];
+                CurrentState[i] = ReadState(i);
+                bool broken = IsBroken(i);
+                if (broken && !wasBroken) { BrokenSince[i] = Elapsed; if (Running) InstrumentBroken?.Invoke(i); }
+                else if (!broken && wasBroken) { BrokenSince[i] = -1; if (Running) { Repairs++; InstrumentFixed?.Invoke(i); } }
             }
-            if(Task==RepairTask.Valve){if(valveMoved&&ValveValue>=.4f&&ValveValue<=.65f)Hold+=dt;else Hold=Math.Max(0,Hold-dt);if(Hold>=HoldTarget)Win();}
-        }
-        void Heat(float amount)
-        {
-            if(Training||Meltdown)return;
-            Core=Math.Min(1,Core+amount);PeakCore=Math.Max(PeakCore,Core);
-            if(Core>=1){Meltdown=true;Won=false;Phase=RepairPhase.Complete;Feedback="FUSION DU CŒUR — la centrale a explosé. PRÊT pour rejouer.";}
-        }
-        static float Clamp01(float v)=>Math.Max(0,Math.Min(1,v));
-        public void SetLever(float value){if(Playable&&Task==RepairTask.Lever&&!float.IsNaN(value))LeverValue=Clamp01(value);}
-        public void SetValve(float value){if(!Playable||Task!=RepairTask.Valve||float.IsNaN(value))return;
-            // Cumulate travel: a slow hand or keyboard turn moves less than 1 % per frame but must still count.
-            valveTravel+=Math.Abs(value-ValveValue);valveMoved|=valveTravel>.01f;ValveValue=Clamp01(value);}
-        public void DriftValve(float delta){if(Playable&&Task==RepairTask.Valve&&!float.IsNaN(delta))ValveValue=Clamp01(ValveValue+delta);}
-        static readonly int[] PumpOrder = { 1, 2, 0 };
-        static readonly int[] LegacySwitchOrder = { 0, 2, 1 };
-
-        public bool IsPumpOn(int index)
-        {
-            if (Task != RepairTask.Procedure || (!Playable && Phase != RepairPhase.Briefing && Phase != RepairPhase.Success))
-                return true;
-
-            int position = Array.IndexOf(PumpOrder, index);
-            return position >= 0 && position < Step;
         }
 
-        public void PressSwitch(int index)
-        {
-            if (!Playable || Task != RepairTask.Procedure || index < 0 || index >= PumpOrder.Length)
-                return;
+        // ---- Player input (the instruments call these) ----
+        public void SetLever(float value) { if (float.IsNaN(value)) return; LeverValue = Clamp01(value); UpdateStates(); }
+        public void SetValve(float value) { if (float.IsNaN(value)) return; ValveValue = Clamp01(value); UpdateStates(); }
+        public void SetPump(int index, bool on) { if (index < 0 || index >= PumpOn.Length) return; PumpOn[index] = on; UpdateStates(); }
+        public void TogglePump(int index) { if (index >= 0 && index < PumpOn.Length) SetPump(index, !PumpOn[index]); }
+        /// <summary>The player put a fuse in the socket (any colour is accepted; only the tablet's is good).</summary>
+        public void InsertFuse(int color) { FuseInSocket = color; UpdateStates(); }
+        public void RemoveFuse() { FuseInSocket = -1; UpdateStates(); }
+        /// <summary>Desktop fallback: places a fuse in the socket without a hand (the socket then snaps the real fuse in).</summary>
+        public void PlaceFuse(int color) { FuseInSocket = color; FuseVersion++; UpdateStates(); }
+        /// <summary>The three sensor buttons are an exclusive choice: the pressed one becomes the lit reference.</summary>
+        public void SelectSensor(int index) { if (index < 0 || index >= States) return; SensorRef = index; UpdateStates(); }
 
-            var order = BackupProcedure ? PumpOrder : LegacySwitchOrder;
-            if (index != order[Step])
-            {
-                Step = 0;
-                Feedback = BackupProcedure
-                    ? "Ordre incorrect. Relever les leviers : P2, P3, P1."
-                    : "Ordre incorrect. Reprendre : VANNE A, POMPE 2, POMPE 1.";
-                return;
-            }
-
-            Step++;
-            Feedback = $"ÉTAPE {Step} / {order.Length} VALIDÉE";
-            if (Step == order.Length)
-                Win();
-        }
-        /// <summary>Two keys: SCRAM. Inserts the control rods once per shift: big cooling, short heat immunity.</summary>
+        /// <summary>Two keys: SCRAM. Once per game: -60 °C and 8 s without heating.</summary>
         public bool EmergencyScram()
         {
-            if(!Running||Training)return false;
-            if(ScramUsed){Feedback="SCRAM DÉJÀ UTILISÉ — plus de barres de contrôle disponibles.";return false;}
-            ScramUsed=true;Core=Math.Max(0,Core-.4f);ScramProtection=8;Feedback="SCRAM ! Barres de contrôle insérées — le cœur refroidit.";return true;
+            if (!Running || Training) return false;
+            if (ScramUsed) { Feedback = "SCRAM DÉJÀ UTILISÉ — plus de barres de contrôle disponibles."; return false; }
+            ScramUsed = true; Temperature = Math.Max(NominalTemperature, Temperature - ScramCooling); ScramProtection = ScramFreeze;
+            Feedback = "SCRAM ! Barres de contrôle insérées — la température baisse."; return true;
         }
-        public void InsertFuse(int color){if(!Playable||Task!=RepairTask.Fuse)return;if(color==FuseColor)Win();else Feedback="Mauvaise couleur : chercher "+ColorName+".";}
-        public void SelectSensor(int index){if(!Playable||Task!=RepairTask.Sensors)return;if(index==FaultySensor)Win();else Feedback="Comparer les trois valeurs. Deux sont identiques : la troisième est fausse.";}
-        public string ColorName=>new[]{"ROUGE","BLEU","VERT","JAUNE"}[FuseColor];
-        public string Instruction=>Task==RepairTask.Lever?(UsesSegmentGauge?"PUISSANCE : ramener le levier entre 45 et 60 % et le tenir.":"PUISSANCE : garder l'aiguille dans le vert."):Task==RepairTask.Procedure?(BackupProcedure?"POMPES : relever les leviers dans l’ordre indiqué dans le classeur.":"PROCÉDURE : VANNE A > POMPE 2 > POMPE 1."):Task==RepairTask.Fuse?"FUSIBLE : prendre le "+ColorName+" et le placer dans le logement éclairé.":Task==RepairTask.Sensors?"CAPTEUR : comparer T1, T2 et SECOURS. Appuyer sur celui qui est différent.":"VANNE : tourner la roue, puis garder la pression dans le vert.";
-        void Win()
-        {
-            Score++;Round++;Phase=RepairPhase.Success;
-            if(!Training)Core=Math.Max(0,Core-.12f);
-            transition=Training?4:Lerp(2.5f,.5f,Intensity);
-            Feedback=Training?"RÉPARATION VALIDÉE ! Exercice suivant dans 4 s.":"RÉPARATION VALIDÉE — restez prêt.";
-        }
+
+        /// <summary>Simulates the shift without input (automated checks).</summary>
+        public void Advance(float seconds, float step = .05f) { for (float t = 0; t < seconds && Running; t += step) Tick(step); }
     }
 }

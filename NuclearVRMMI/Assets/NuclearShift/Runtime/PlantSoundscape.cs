@@ -4,8 +4,8 @@ namespace NuclearShift
 {
     /// <summary>
     /// Procedural sound design: every clip is synthesised at start-up (no imported files, small memory footprint).
-    /// Reactor hum and Geiger counter follow the core, each fault has a sound placed on its station,
-    /// alerts, countdown ticks, heartbeat and siren build tension; PlantMeltdown drives the explosion sounds.
+    /// Reactor hum and Geiger counter follow the temperature, each broken instrument has a sound on its station,
+    /// heartbeat (700 °C), siren (750 °C) and the last-seconds countdown build tension; PlantMeltdown drives the explosion sounds.
     /// </summary>
     public sealed class PlantSoundscape : MonoBehaviour
     {
@@ -13,14 +13,13 @@ namespace NuclearShift
         public RepairMapSystems systems;
         [Range(0,1)] public float masterVolume=1;
         const int Rate=22050;
-        AudioClip chatter,humClip,ventClip,klaxon,sirenClip,heartbeat,geiger,tick,chime,buzzer,steam,crackle,strain,overload,boom,rumbleClip,glass,tinnitus,scram,debris;
+        AudioClip chatter,humClip,ventClip,klaxon,sirenClip,heartbeat,geiger,tick,steam,crackle,strain,overload,boom,rumbleClip,glass,tinnitus,scram,debris;
         AudioSource hum,vent,siren,rumble,ui;
         AudioSource[] fx;
         AudioSource[] stations;
-        int fxIndex,lastScore=-1,lastTickSecond=-1;
-        RepairPhase lastPhase;
+        int fxIndex,lastTickSecond=-1;
         bool lastScram,meltdown;
-        float nextKlaxon,nextHeart,nextGeiger;
+        float nextHeart,nextGeiger;
         System.Random rnd=new System.Random(7);
 
         void Awake()
@@ -52,41 +51,33 @@ namespace NuclearShift
         void Update()
         {
             if(game==null)return;
-            var r=game.Round;float dt=Time.deltaTime,t=Time.time,core=r.Core;bool running=r.Running&&!meltdown;
-            // Bed: reactor hum rises in pitch and level with the core; ventilation is constant.
-            hum.volume=Mathf.MoveTowards(hum.volume,masterVolume*(meltdown?0:.05f+.16f*core),dt*.5f);hum.pitch=.88f+.4f*core;
+            var r=game.Round;float dt=Time.deltaTime,t=Time.time;bool running=r.Running&&!meltdown;
+            // 0 at the normal regime (500 °C), 1 at the explosion (800 °C).
+            float heat=Mathf.InverseLerp(RepairRound.NominalTemperature,RepairRound.MeltdownTemperature,r.Temperature);
+            // Bed: reactor hum rises in pitch and level with the temperature; ventilation is constant.
+            hum.volume=Mathf.MoveTowards(hum.volume,masterVolume*(meltdown?0:.05f+.16f*heat),dt*.5f);hum.pitch=.88f+.4f*heat;
             vent.volume=Mathf.MoveTowards(vent.volume,masterVolume*(meltdown?0:.07f),dt*.5f);
-            // The faulty station makes its own noise, louder as the deadline nears: listen to find it.
-            float urgency=r.Playable&&!r.Training?1-Mathf.Clamp01(r.Remaining/Mathf.Max(1,r.Deadline)):0;
+            // Each broken instrument makes its own noise at its station (kept for the first headset tests:
+            // cut it if it makes the tablet useless).
             for(int i=0;i<stations.Length;i++)
             {
-                bool on=running&&(int)r.Task==i&&(r.Phase==RepairPhase.Briefing||r.Playable);
-                var s=stations[i];float target=on?masterVolume*(r.Training?.25f:Mathf.Lerp(.35f,.9f,urgency)):0;
+                bool on=running&&r.IsBroken(i);
+                var s=stations[i];float target=on?masterVolume*(r.Training?.25f:.45f):0;
                 s.volume=Mathf.MoveTowards(s.volume,target,dt*2);
                 if(target>0&&!s.isPlaying)s.Play();else if(target==0&&s.volume<=0&&s.isPlaying)s.Stop();
-                s.pitch=i==3?1:1+urgency*.15f;
             }
-            // Alerts.
-            if(lastPhase!=r.Phase)
-            {
-                if(r.Phase==RepairPhase.Briefing&&!r.Training){Play2D(klaxon,.55f);nextKlaxon=t+4;}
-                if(r.Phase==RepairPhase.Failed)Play2D(buzzer,.7f);
-                lastPhase=r.Phase;
-            }
-            if(r.Score!=lastScore){if(lastScore>=0&&r.Score>lastScore)Play2D(chime,r.Training?.35f:.45f,1+Mathf.Min(r.Round,14)*.02f);lastScore=r.Score;}
             if(r.ScramUsed&&!lastScram)Fx(scram,.9f);lastScram=r.ScramUsed;
-            // Klaxon repeats until the alarm is acknowledged (orange button / Space).
-            if(running&&r.Playable&&!r.Training&&systems!=null&&!systems.Acknowledged&&t>=nextKlaxon){Play2D(klaxon,.4f);nextKlaxon=t+Mathf.Lerp(4.5f,2.5f,r.Intensity);}
-            // Countdown ticks in the last five seconds of a fault.
-            int second=r.Playable&&!r.Training&&r.Remaining<=5?Mathf.CeilToInt(r.Remaining):-1;
+            // Countdown ticks in the last five seconds before 7:00.
+            int second=running&&!r.Training&&RepairRound.ShiftDuration-r.Elapsed<=5?Mathf.CeilToInt(RepairRound.ShiftDuration-r.Elapsed):-1;
             if(second>0&&second!=lastTickSecond)Play2D(tick,.5f,1+(5-second)*.09f);lastTickSecond=second;
-            // Critical siren above 72 % core.
-            float sirenTarget=running&&!r.Training&&core>.72f?masterVolume*Mathf.Lerp(.12f,.4f,(core-.72f)/.28f):meltdown?masterVolume*.45f:0;
+            // Red alert: siren from 750 °C.
+            float critical=Mathf.InverseLerp(RepairRound.CriticalTemperature,RepairRound.MeltdownTemperature,r.Temperature);
+            float sirenTarget=running&&!r.Training&&r.Temperature>=RepairRound.CriticalTemperature?masterVolume*Mathf.Lerp(.12f,.4f,critical):meltdown?masterVolume*.45f:0;
             siren.volume=Mathf.MoveTowards(siren.volume,sirenTarget,dt*.6f);if(siren.volume>0&&!siren.isPlaying)siren.Play();else if(siren.volume<=0&&siren.isPlaying)siren.Stop();
-            // Heartbeat above 55 %, faster as the core heats.
-            if(running&&!r.Training&&core>.55f&&t>=nextHeart){float k=(core-.55f)/.45f;Play2D(heartbeat,Mathf.Lerp(.35f,.85f,k));nextHeart=t+Mathf.Lerp(1.05f,.42f,k);}
-            // Geiger counter: random clicks, rate explodes with the core.
-            if((running||meltdown)&&t>=nextGeiger){Play2D(geiger,.18f,.9f+(float)rnd.NextDouble()*.25f);float rate=meltdown?60:.6f+38*core*core*core;nextGeiger=t-Mathf.Log(1-(float)rnd.NextDouble()*.999f)/rate;}
+            // Orange alert: heartbeat from 700 °C, faster as the temperature climbs.
+            if(running&&!r.Training&&r.Temperature>=RepairRound.WarningTemperature&&t>=nextHeart){float k=Mathf.InverseLerp(RepairRound.WarningTemperature,RepairRound.MeltdownTemperature,r.Temperature);Play2D(heartbeat,Mathf.Lerp(.35f,.85f,k));nextHeart=t+Mathf.Lerp(1.05f,.42f,k);}
+            // Geiger counter: random clicks, rate explodes with the temperature.
+            if((running||meltdown)&&t>=nextGeiger){Play2D(geiger,.18f,.9f+(float)rnd.NextDouble()*.25f);float rate=meltdown?60:.6f+38*heat*heat*heat;nextGeiger=t-Mathf.Log(1-(float)rnd.NextDouble()*.999f)/rate;}
             if(r.Phase==RepairPhase.Ready||(!r.Meltdown&&meltdown))ResetAfterMeltdown();
         }
         void Play2D(AudioClip clip,float volume,float pitch=1){ui.pitch=pitch;ui.PlayOneShot(clip,volume*masterVolume);}
@@ -136,8 +127,6 @@ namespace NuclearShift
             // Instrument data chatter for the sensor fault: irregular short beeps.
             {var d=new float[2*Rate];for(int k=0;k<16;k++){float start=k*.125f,f=k%3==0?1250:k%2==0?1680:1420;if(rnd.NextDouble()<.3)continue;for(int i=(int)(start*Rate);i<(int)((start+.06f)*Rate)&&i<d.Length;i++){float t=i/(float)Rate-start;d[i]+=Sin(f,t)*Mathf.Clamp01(t/.004f)*Mathf.Clamp01((.06f-t)/.01f)*.5f;}}chatter=Make("SensorChatter",d,.6f);}
             tick=Make("CountdownTick",Gen(.07f,t=>Sin(1900,t)*Mathf.Exp(-t*70)+Sin(3800,t)*Mathf.Exp(-t*120)*.3f));
-            chime=Make("RepairChime",Gen(1.1f,t=>Bell(660,t)+Bell(990,t-.12f)+Bell(1320,t-.24f)*.6f),.7f);
-            buzzer=Make("FailBuzzer",Gen(1f,t=>{float saw=2*((98*t)%1)-1,saw2=2*((147*t)%1)-1;float env=Mathf.Clamp01(t/.02f)*Mathf.Clamp01((1-t)/.15f);return (saw*.5f+saw2*.4f)*(.65f+.35f*Sin(12,t))*env;}),.75f);
             steam=Make("SteamLeak",LoopNoise(2,1600,7000),.8f);
             {var d=Gen(2,t=>Sin(100,t)*.12f+Sin(300,t)*.05f);for(int i=0;i<d.Length;i++)if(rnd.NextDouble()<.0009){int len=150+rnd.Next(500);for(int k=0;k<len&&i+k<d.Length;k++)d[i+k]+=((float)rnd.NextDouble()*2-1)*Mathf.Exp(-k/(len*.25f));}crackle=Make("ElectricCrackle",d,.8f);}
             {var n=LoopNoise(2,40,300);strain=Make("PumpStrain",Gen(2,t=>(Sin(140,t)*.5f+Sin(280,t)*.3f+Sin(420,t)*.15f)*(.75f+.25f*Sin(3,t))).Map((v,i)=>v+n[i]*.6f),.75f);}
@@ -155,7 +144,7 @@ namespace NuclearShift
         }
         static float Thump(float t)=>t<0?0:Mathf.Sin(2*Mathf.PI*48*t)*Mathf.Exp(-t*18)*(1-Mathf.Exp(-t*400))+Mathf.Sin(2*Mathf.PI*95*t)*Mathf.Exp(-t*30)*.3f;
         static float Bell(float f,float t)=>t<0?0:(Sin(f,t)+.3f*Sin(f*2.01f,t)+.12f*Sin(f*3.02f,t))*Mathf.Exp(-t*4.5f)*Mathf.Clamp01(t/.004f);
-        void OnDestroy(){foreach(var c in new[]{chatter,humClip,ventClip,klaxon,sirenClip,heartbeat,geiger,tick,chime,buzzer,steam,crackle,strain,overload,boom,rumbleClip,glass,tinnitus,scram,debris})if(c!=null)Destroy(c);}
+        void OnDestroy(){foreach(var c in new[]{chatter,humClip,ventClip,klaxon,sirenClip,heartbeat,geiger,tick,steam,crackle,strain,overload,boom,rumbleClip,glass,tinnitus,scram,debris})if(c!=null)Destroy(c);}
     }
     static class FloatArrayExtensions
     {

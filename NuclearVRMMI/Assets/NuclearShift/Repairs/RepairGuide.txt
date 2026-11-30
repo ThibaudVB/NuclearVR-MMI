@@ -1,14 +1,19 @@
-NUCLEAR SHIFT — TENIR JUSQU'À L'AUBE
-PRÊT : quart de nuit de 5 minutes (23 h → 6 h 30). Les pannes arrivent une par une, dans un ordre aléatoire, de plus en plus vite. Aucun compteur de réparations n'est affiché : seul compte le CŒUR.
-CŒUR : chaque seconde où une panne reste ouverte le chauffe ; une panne non traitée à temps le fait bondir (+20 à +28 %). Une réparation le refroidit (-12 %). À 100 % : FUSION — la centrale explose, écran de fin.
-Difficulté : délai par panne 24 s puis -8,5 % à chaque panne (minimum 9 s), pauses et alertes plus courtes, maintien plus court mais levier qui dérive tout seul en fin de nuit, chauffe plus rapide.
-SCRAM : tourner les 2 clés. Une seule fois par nuit : -40 % de cœur et 8 s sans chauffe.
-Victoire : atteindre l'aube sans fusion.
-TUTORIEL : les cinq ateliers sans chronomètre ni chauffe.
-1. PUISSANCE : saisir le levier, le tenir entre 45 et 60 %.
-2. POMPES : bouton vert SECOURS, puis couper P1 (garder P2 et P3). Une erreur remet la séquence à zéro.
-3. FUSIBLE : saisir la couleur demandée, relâcher dans le logement éclairé.
-4. CAPTEURS : deux cadrans indiquent 120 °C, le faux 185 °C ; appuyer sur le bouton correspondant.
-5. VANNE : saisir et tourner la roue ; garder la pression dans le vert.
-Son : chaque poste en panne émet son propre bruit (vapeur, grésillement, pompe, surcharge, bips) — écouter pour le trouver. Le klaxon revient tant que l'alarme n'est pas acquittée (bouton orange). Battements de cœur au-delà de 55 %, sirène au-delà de 72 %, compteur Geiger qui s'emballe.
-PC : Entrée jouer, T tutoriel, 1/2 levier, Q/W/E interrupteurs P1/P2/P3, G secours pompes, A/S/D capteurs, flèches gauche/droite vanne, Espace acquitter l'alarme, K les deux clés (SCRAM). Souris : cliquer boutons, tirer levier/roue verticalement, cliquer fusible puis logement.
+NUCLEAR SHIFT — TENIR DE 6H55 À 7H00
+But : tenir jusqu'à 7h00 sans que le réacteur atteigne 800 °C. Tant qu'au moins un instrument n'est pas dans son bon état, la température monte. Elle ne redescend que quand les 5 instruments sont bons.
+Départ : horloge à 6h55:00, réacteur à 600 °C, 3 des 5 instruments déjà déréglés (au hasard).
+Geste de base : faire défiler la tablette, comparer chaque instrument à son bon état, corriger. Aucun voyant ne dit lequel est déréglé : il faut regarder.
+Tablette : une fiche par instrument, une seule visible à la fois (flèches). Elle montre le bon état tiré pour cette partie (3 états par instrument, 243 combinaisons), jamais ce qui est cassé.
+Chauffe : chaque instrument déréglé chauffe de 0,2 °C/s (6h55) à 0,6 °C/s (7h00). Tout est bon : -3,5 °C/s jusqu'au régime normal de 500 °C.
+Dérèglements : un instrument se dérègle tout seul en moyenne toutes les 30 s (6h55) puis 18 s (7h00). Plusieurs peuvent l'être en même temps. Un instrument oublié 45 s (-> 40 s) dérègle son voisin : Puissance -> Pompes -> Vanne -> Puissance, Fusible <-> Capteurs.
+Fin : 7h00 avant 800 °C = victoire. 800 °C avant 7h00 = explosion. Ne rien faire = explosion vers 6h57.
+SCRAM : tourner les 2 clés. Une seule fois par partie : -60 °C et 8 s sans chauffe.
+Alertes : battements de cœur à partir de 700 °C, sirène et lumières rouges à partir de 750 °C.
+TUTORIEL : 3 instruments déréglés, sans chauffe ni horloge ; il se termine quand les 5 sont bons.
+Les 5 instruments (3 états chacun) :
+1. PUISSANCE (levier) : BAS 25 % · MILIEU 50 % · HAUT 75 % (±8 %). Vers 7h00, il dérive pendant qu'on le tient.
+2. POMPES (3 interrupteurs) : P1 coupée · P2 coupée · P3 coupée (les deux autres en marche).
+3. FUSIBLE : ROUGE · BLEU · VERT dans le logement (le jaune n'est jamais bon). Un dérèglement fait sauter le fusible : logement vide.
+4. CAPTEURS (3 boutons) : référence T1 · T2 · SECOURS allumée. Les boutons sont un choix exclusif.
+5. VANNE (roue) : BASSE 5 bar · MOYENNE 10 bar · HAUTE 15 bar (±1,5 bar). Vers 7h00, elle dérive pendant qu'on tourne.
+Pas de bouton « valider » : un instrument est bon dès qu'il est dans l'état de la tablette ; un petit son le confirme.
+PC : Entrée jouer, T tutoriel, 1/2 levier, Q/W/E interrupteurs P1/P2/P3, A/S/D capteurs T1/T2/SECOURS, flèches gauche/droite vanne, Espace acquitter l'alarme, K les deux clés (SCRAM). Souris : cliquer boutons, tirer levier/roue verticalement, cliquer un fusible puis le logement.

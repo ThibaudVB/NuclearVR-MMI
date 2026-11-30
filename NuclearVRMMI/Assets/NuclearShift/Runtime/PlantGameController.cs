@@ -55,9 +55,9 @@ namespace NuclearShift
                 if(keyboard.digit2Key.isPressed)SetControl(PlantControl.Power,repairs.Round.LeverValue+delta);
                 if(keyboard.leftArrowKey.isPressed)repairs.Round.SetValve(repairs.Round.ValveValue-delta);
                 if(keyboard.rightArrowKey.isPressed)repairs.Round.SetValve(repairs.Round.ValveValue+delta);
-                if(keyboard.qKey.wasPressedThisFrame)repairs.Round.PressSwitch(0);
-                if(keyboard.wKey.wasPressedThisFrame)repairs.Round.PressSwitch(1);
-                if(keyboard.eKey.wasPressedThisFrame)repairs.Round.PressSwitch(2);
+                if(keyboard.qKey.wasPressedThisFrame)repairs.Round.TogglePump(0);
+                if(keyboard.wKey.wasPressedThisFrame)repairs.Round.TogglePump(1);
+                if(keyboard.eKey.wasPressedThisFrame)repairs.Round.TogglePump(2);
                 if(keyboard.aKey.wasPressedThisFrame)repairs.Round.SelectSensor(0);
                 if(keyboard.sKey.wasPressedThisFrame)repairs.Round.SelectSensor(1);
                 if(keyboard.dKey.wasPressedThisFrame)repairs.Round.SelectSensor(2);

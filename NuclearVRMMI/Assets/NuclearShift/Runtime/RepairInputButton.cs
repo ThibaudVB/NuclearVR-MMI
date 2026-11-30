@@ -35,18 +35,25 @@ namespace NuclearShift
             if(game==null||Time.unscaledTime-last<.3f)return;
             if(task==RepairTask.Procedure && index==3)return;
             last=Time.unscaledTime;release=last+.18f;
-            bool relevant=game.Round.Playable&&game.Round.Task==task;
-            int step=game.Round.Step,score=game.Round.Score;
-            if(task==RepairTask.Procedure)game.Round.PressSwitch(index);
+            // No validation: the instrument simply takes the new state; the round decides if it matches the tablet.
+            if(task==RepairTask.Procedure)game.Round.TogglePump(index);
             if(task==RepairTask.Sensors)game.Round.SelectSensor(index);
             if(task==RepairTask.Fuse)game.InsertDesktopFuse();
             if(stroke!=null)stroke.Pulse();else if(cap!=null)cap.localPosition=rest-Vector3.up*.006f;
             if(click!=null)PlantFeedbackAudio.Custom(click,transform,.8f);
             else PlantFeedbackAudio.Play(PlantFeedbackAudio.Cue.Click,transform);
-            if(relevant&&game.Round.Score==score)
-                PlantFeedbackAudio.Play(game.Round.Step>step?PlantFeedbackAudio.Cue.Confirm:PlantFeedbackAudio.Cue.Reject,transform,.7f);
-            PlantVisualFeedback.Report(transform,!relevant?PlantFeedbackResult.Unavailable:game.Round.Score>score||game.Round.Step>step?PlantFeedbackResult.Accepted:PlantFeedbackResult.Rejected);
+            PlantVisualFeedback.Report(transform,game.Round.Running?PlantFeedbackResult.Accepted:PlantFeedbackResult.Unavailable);
             game.Refresh();
+        }
+        // Sensor buttons are an exclusive choice: the lit one is the current reference.
+        Renderer litCap;MaterialPropertyBlock block;
+        void LateUpdate()
+        {
+            if(task!=RepairTask.Sensors||game==null||cap==null)return;
+            if(litCap==null)litCap=cap.GetComponent<Renderer>();if(litCap==null)return;
+            if(block==null)block=new MaterialPropertyBlock();
+            bool lit=game.Round.SensorRef==index;var c=lit?new Color(1,.78f,.25f):new Color(.12f,.1f,.06f);
+            litCap.GetPropertyBlock(block);block.SetColor("_BaseColor",c);block.SetColor("_EmissionColor",lit?c*1.6f:Color.black);litCap.SetPropertyBlock(block);
         }
         void Update(){if(stroke!=null)return;if(cap!=null){var target=rest-((isSelected||Time.unscaledTime<=release)?Vector3.up*.006f:Vector3.zero);cap.localPosition=Vector3.MoveTowards(cap.localPosition,target,Time.unscaledDeltaTime*.072f);}}
     }

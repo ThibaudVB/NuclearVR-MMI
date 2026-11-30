@@ -36,6 +36,6 @@ namespace NuclearShift
             if(mechanical!=null&&Mathf.Abs(Knob.value-(1-Value))>.00001f){syncing=true;Knob.value=1-Value;syncing=false;}
         }
         public void SetValue(float value){float before=Value;if(mechanical!=null)value=mechanical.FilterInput(value);if(game!=null)game.Round.SetValve(value);if(mechanical!=null)mechanical.Observe(Value);else audioDetents.Tick(transform,before,Value);}
-        void Update(){if(!Knob.isSelected&&!Mathf.Approximately(Knob.value,1-Value))Knob.value=1-Value;}
+        void Update(){if(game!=null)game.Round.ValveHeld=Knob.isSelected;if(!Knob.isSelected&&!Mathf.Approximately(Knob.value,1-Value))Knob.value=1-Value;}
     }
 }
