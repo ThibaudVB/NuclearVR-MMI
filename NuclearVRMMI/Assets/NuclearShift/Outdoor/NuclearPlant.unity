@@ -65288,6 +65288,7 @@ GameObject:
   - component: {fileID: 754344106}
   - component: {fileID: 754344105}
   - component: {fileID: 754344104}
+  - component: {fileID: 4720789350727139139}
   m_Layer: 0
   m_Name: SalleDeControle
   m_TagString: Untagged
@@ -340640,3 +340641,40 @@ SceneRoots:
   - {fileID: 490009068}
   - {fileID: 861746872}
   - {fileID: 754344109}
+--- !u!114 &4720789350727139139
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 754344103}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e485b6ad92704328a071d7a8749161b5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::NuclearShift.PlantAlarmEscalation
+  game: {fileID: 754344107}
+  tiers:
+  - clip: {fileID: 8300000, guid: b59ce92a924642caa6dee5170bf6b4e5, type: 3}
+    fromCore: 0.3
+    startVolume: 0.15
+    endVolume: 0.3
+  - clip: {fileID: 8300000, guid: 230f81e4e42b48a3893c7d91f0f7c24e, type: 3}
+    fromCore: 0.45
+    startVolume: 0.25
+    endVolume: 0.4
+  - clip: {fileID: 8300000, guid: b10fecda5eae42f6ae9f676f137058db, type: 3}
+    fromCore: 0.6
+    startVolume: 0.35
+    endVolume: 0.5
+  - clip: {fileID: 8300000, guid: 1b636079774f4024936491307ffe525d, type: 3}
+    fromCore: 0.75
+    startVolume: 0.45
+    endVolume: 0.6
+  - clip: {fileID: 8300000, guid: 16e7404900c442499be2c4b9b3132b55, type: 3}
+    fromCore: 0.88
+    startVolume: 0.55
+    endVolume: 0.8
+  masterVolume: 1
+  fadeSpeed: 0.6
+  coolDownMargin: 0.04
