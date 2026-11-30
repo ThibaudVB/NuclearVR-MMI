@@ -2,7 +2,7 @@ using TMPro;
 using UnityEngine;
 namespace NuclearShift
 {
-    public sealed class RepairGameController : MonoBehaviour
+    public sealed partial class RepairGameController : MonoBehaviour
     {
         public RepairRound Round {get;private set;} = new RepairRound();
         public TMP_Text objective,clock,summary,binder,localHint;
@@ -25,18 +25,30 @@ namespace NuclearShift
         {
             if(action!=PlantAction.BeginShift&&action!=PlantAction.BeginTutorial)return false;
             if(Round.Phase!=RepairPhase.Ready&&Round.Phase!=RepairPhase.Complete&&!(Round.Training&&action==PlantAction.BeginShift))return false;
-            Round.Start(action==PlantAction.BeginTutorial); PlantFeedbackAudio.Play(PlantFeedbackAudio.Cue.Start,transform); Refresh(); return true;
+            if (UsesJournal) BeginJournal(action == PlantAction.BeginTutorial);
+            else Round.Start(action==PlantAction.BeginTutorial);
+             PlantFeedbackAudio.Play(PlantFeedbackAudio.Cue.Start,transform); Refresh(); return true;
         }
         void Awake(){soundscape=GetComponent<PlantSoundscape>();Configure();}
         public void Configure(){Round.BackupProcedure=backupProcedure;Round.UsesSegmentGauge=segmentPowerGauge;}
-        void Start(){Configure();Refresh();}
+        void Start(){Configure();ConfigureJournal();Refresh();}
         void Update(){Round.Tick(Time.deltaTime);Refresh();}
-        public void PickFuse(int color){DesktopFuse=color;}
+        public void PickFuse(int color)
+        {
+            if (fuseRack != null && DesktopFuse >= 0 && color != DesktopFuse)
+            {
+                fuseRack.SwapDesktop(DesktopFuse, color);
+                DesktopFuse = -1;
+                return;
+            }
+            DesktopFuse = color;
+        }
         public void InsertDesktopFuse(){if(DesktopFuse<0)return;Round.InsertFuse(DesktopFuse);if(Round.Phase==RepairPhase.Success)DesktopFuse=-1;}
         public static string Clock(float seconds){int s=Mathf.Max(0,Mathf.CeilToInt(seconds));return $"{s/60:00}:{s%60:00}";}
         public static Color CoreColor(float core)=>core<.5f?new Color(.45f,1,.6f):core<.75f?new Color(1,.68f,.15f):new Color(1,.2f,.12f);
         public void Refresh()
         {
+            if (UsesJournal) { RefreshJournal(); return; }
             bool running=Round.Running;
             if(lastRound!=Round.Round){DesktopFuse=-1;foreach(var f in fuses)if(f!=null)f.ResetToTray();lastRound=Round.Round;}
             if(objective!=null) objective.text=Round.Phase==RepairPhase.Ready ? "PRÊT  /  TUTORIEL" : Round.Feedback;

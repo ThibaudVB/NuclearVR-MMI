@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using UnityEngine;
 namespace NuclearShift
 {
@@ -60,7 +60,7 @@ namespace NuclearShift
             float urgency=r.Playable&&!r.Training?1-Mathf.Clamp01(r.Remaining/Mathf.Max(1,r.Deadline)):0;
             for(int i=0;i<stations.Length;i++)
             {
-                bool on=running&&(int)r.Task==i&&(r.Phase==RepairPhase.Briefing||r.Playable);
+                bool on=!r.JournalMode&&running&&(int)r.Task==i&&(r.Phase==RepairPhase.Briefing||r.Playable);
                 var s=stations[i];float target=on?masterVolume*(r.Training?.25f:Mathf.Lerp(.35f,.9f,urgency)):0;
                 s.volume=Mathf.MoveTowards(s.volume,target,dt*2);
                 if(target>0&&!s.isPlaying)s.Play();else if(target==0&&s.volume<=0&&s.isPlaying)s.Stop();
@@ -75,10 +75,10 @@ namespace NuclearShift
             }
             if(r.Score!=lastScore){if(lastScore>=0&&r.Score>lastScore)Play2D(chime,r.Training?.35f:.45f,1+Mathf.Min(r.Round,14)*.02f);lastScore=r.Score;}
             if(r.ScramUsed&&!lastScram)Fx(scram,.9f);lastScram=r.ScramUsed;
-            // Klaxon repeats until the alarm is acknowledged (orange button / Space).
-            if(running&&r.Playable&&!r.Training&&systems!=null&&!systems.Acknowledged&&t>=nextKlaxon){Play2D(klaxon,.4f);nextKlaxon=t+Mathf.Lerp(4.5f,2.5f,r.Intensity);}
+            // Klaxon repeats while an intervention is active.
+            if(running&&r.Playable&&!r.Training&&(!r.JournalMode||r.ActiveFaults>0)&&t>=nextKlaxon){Play2D(klaxon,.4f);nextKlaxon=t+Mathf.Lerp(4.5f,2.5f,r.Intensity);}
             // Countdown ticks in the last five seconds of a fault.
-            int second=r.Playable&&!r.Training&&r.Remaining<=5?Mathf.CeilToInt(r.Remaining):-1;
+            int second=r.Playable&&!r.Training?(r.JournalMode?(r.ShiftRemaining<=5?Mathf.CeilToInt(r.ShiftRemaining):-1):(r.Remaining<=5?Mathf.CeilToInt(r.Remaining):-1)):-1;
             if(second>0&&second!=lastTickSecond)Play2D(tick,.5f,1+(5-second)*.09f);lastTickSecond=second;
             // Critical siren above 72 % core.
             float sirenTarget=running&&!r.Training&&core>.72f?masterVolume*Mathf.Lerp(.12f,.4f,(core-.72f)/.28f):meltdown?masterVolume*.45f:0;

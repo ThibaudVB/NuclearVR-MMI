@@ -128,7 +128,8 @@ namespace NuclearShift.Editor
             grab.selectMode = InteractableSelectMode.Single;
             var pose = grab.GetComponent<PlantGripPose>();
             if (pose == null) pose = grab.gameObject.AddComponent<PlantGripPose>();
-            pose.preservePickedPose = monitor || grab.GetComponent<RepairNotebook>() != null;
+            // RepairNotebook configures its own two-handed reading grip at runtime.
+            pose.preservePickedPose = monitor;
             pose.gripPosition = phone ? new Vector3(0, .005f, 0) : Vector3.zero;
             pose.rightEuler = phone ? new Vector3(0, 0, 90) : fuse ? new Vector3(0, 90, 0) : Vector3.zero;
             pose.leftEuler = phone ? new Vector3(0, 0, -90) : pose.rightEuler;

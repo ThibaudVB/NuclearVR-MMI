@@ -47,10 +47,11 @@ namespace NuclearShift
             }
         }
         public void SetValue(float value) { float before=Value;if(mechanical!=null)value=mechanical.FilterInput(value);if (game != null) game.SetControl(control, Mathf.Clamp01(value)); if(mechanical!=null)mechanical.Observe(Value);else audioDetents.Tick(transform,before,Value);Refresh(); }
+        internal void RefreshJournalPose() => Refresh();
         void Refresh()
         {
             if (handle != null) handle.localRotation = Quaternion.Euler(Mathf.Lerp(-40, 40, Value), 0, 0);
-            if (readout != null) readout.text = Mathf.RoundToInt(Value * 100) + " %";
+            if (readout != null) readout.SetText("{0} %", Mathf.RoundToInt(Value * 100));
         }
     }
 }

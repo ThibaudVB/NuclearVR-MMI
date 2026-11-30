@@ -63,7 +63,7 @@ public static class DirectHandsAudioQA
    SessionState.SetBool("DirectAudioOnly",false);var audio=AudioTests(prefs);while(audio.MoveNext())yield return audio.Current;yield break;
   }
   var nearHands=menu.xrRoot.GetComponentsInChildren<NearFarInteractor>(true);
-  Check(nearHands.Length==4&&nearHands.All(h=>h.enableNearCasting&&!h.enableFarCasting),"Far grab still enabled");
+  Check(nearHands.Length==4&&nearHands.All(h=>h.enableNearCasting&&h.enableFarCasting),"Hand and controller rays must stay enabled");
   Check(menu.xrRoot.GetComponentsInChildren<CurveVisualController>(true).Where(v=>v.curveInteractionDataProvider is NearFarInteractor).All(v=>!v.enabled&& !v.lineRenderer.enabled),"Grab beams still visible");
   var manager=Object.FindAnyObjectByType<XRInteractionManager>();
   var fingerGO=new GameObject("QA index finger");fingerGO.SetActive(false);var finger=fingerGO.AddComponent<XRPokeInteractor>();finger.interactionManager=manager;

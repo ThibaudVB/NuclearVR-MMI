@@ -52,7 +52,9 @@ namespace NuclearShift
         }
         public bool Process(IXRSelectInteractor hand, IXRSelectInteractable target)
         {
-            if (!(hand is XRPokeInteractor) || cap == null) return false;
+            // Manette : un appui gâchette (de près ou au rayon) presse le bouton. Les mains doivent toujours appuyer du doigt.
+            if (!(hand is XRPokeInteractor)) return cap != null && PlantControllerInput.IsController(hand);
+            if (cap == null) return false;
             var point = hand.GetAttachTransform(target).position;
             float amount = DepressionAt(point);
             if (Vector3.Dot(point - transform.TransformPoint(surfacePoint), WorldTravel) <= 0)

@@ -13,6 +13,9 @@ namespace NuclearShift
         public Vector3 rightEuler;
         public Vector3 leftEuler;
         public bool preservePickedPose;
+        [Tooltip("La main gauche utilise leftGripPosition (ex. classeur tenu par le bord gauche ou droit selon la main).")]
+        public bool sideGrip;
+        public Vector3 leftGripPosition;
 
         public override void Process(XRGrabInteractable grab, XRInteractionUpdateOrder.UpdatePhase phase,
             ref Pose targetPose, ref Vector3 localScale)
@@ -33,8 +36,9 @@ namespace NuclearShift
                 }
                 else
                 {
-                    position = gripPosition;
-                    rotation = Quaternion.Euler(hand.handedness == InteractorHandedness.Left ? leftEuler : rightEuler);
+                    bool left = hand.handedness == InteractorHandedness.Left;
+                    position = sideGrip && left ? leftGripPosition : gripPosition;
+                    rotation = Quaternion.Euler(left ? leftEuler : rightEuler);
                 }
             }
             targetPose.rotation = attach.rotation * Quaternion.Inverse(rotation);

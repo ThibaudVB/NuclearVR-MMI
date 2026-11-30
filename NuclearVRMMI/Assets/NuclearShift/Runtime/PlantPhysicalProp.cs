@@ -14,6 +14,8 @@ namespace NuclearShift
         [Min(.05f)] public float dockingSpeed = .35f;
         public float lostHeight = -2;
         public bool pickupSound = true;
+        [Tooltip("Retour automatique au support quand l'objet est laissé ailleurs (secondes, 0 = jamais).")]
+        [Min(0)] public float returnHomeAfter;
         public bool Docked { get; private set; }
         public bool Returning { get; private set; }
         bool floatingDisplay;
@@ -21,7 +23,7 @@ namespace NuclearShift
         XRGrabInteractable grab;
         Vector3 initialPosition;
         Quaternion initialRotation;
-        float releasedAt, selectedAt, settleTime, lostTime, nextImpact;
+        float releasedAt, selectedAt, settleTime, lostTime, nextImpact, idleTime;
         Vector3 HomePosition => support != null ? support.position : initialPosition;
         Quaternion HomeRotation => support != null ? support.rotation : initialRotation;
 
@@ -49,15 +51,17 @@ namespace NuclearShift
             selectedAt = Time.time;
             // XRGrab restores this dynamic state on release and can then apply its measured throw velocity.
             bool socket = args.interactorObject is XRSocketInteractor;
-            body.isKinematic = socket; body.constraints = RigidbodyConstraints.None; body.WakeUp();
-            body.collisionDetectionMode = socket ? CollisionDetectionMode.ContinuousSpeculative : CollisionDetectionMode.ContinuousDynamic;
+            // Instantaneous/Kinematic grabs (classeur) stay kinematic in the hand so held text never jitters.
+            body.isKinematic = socket || grab.movementType != XRBaseInteractable.MovementType.VelocityTracking;
+            body.constraints = RigidbodyConstraints.None; body.WakeUp();
+            body.collisionDetectionMode = body.isKinematic ? CollisionDetectionMode.ContinuousSpeculative : CollisionDetectionMode.ContinuousDynamic;
             grab.throwOnDetach = !socket && !floatingDisplay;
             if (pickupSound && !socket)
                 PlantFeedbackAudio.Play(PlantFeedbackAudio.Cue.Pickup, transform, .7f);
         }
         void Release(SelectExitEventArgs args)
         {
-            releasedAt = Time.time; settleTime = lostTime = 0;
+            releasedAt = Time.time; settleTime = lostTime = idleTime = 0;
             if (floatingDisplay && !grab.isSelected)
             {
                 // Keep the adjusted display pose. Hand-held props retain their throw physics.
@@ -80,6 +84,19 @@ namespace NuclearShift
             settleTime = lostTime = 0;
             return true;
         }
+        internal void DockAt(Transform slot)
+        {
+            if (grab.isSelected || (Docked && support == slot)) return;
+            support = slot;
+            if (!body.isKinematic) body.linearVelocity = body.angularVelocity = Vector3.zero;
+            body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+            body.isKinematic = true;
+            body.position = slot.position;
+            body.rotation = slot.rotation;
+            Docked = true;
+            Returning = false;
+        }
+
         void FixedUpdate()
         {
             if (grab.isSelected) return;
@@ -103,6 +120,15 @@ namespace NuclearShift
             if (floatingDisplay || Time.time - releasedAt < .25f) return;
             settleTime = NearSupport() ? settleTime + Time.fixedDeltaTime : 0;
             if (settleTime >= .14f) { ReturnToSupport(); return; }
+            if (returnHomeAfter > 0)
+            {
+                // Tombé au sol ou abandonné loin du poste : il revient seul à sa place une fois immobile.
+                // Posé sur un bureau à portée, il reste où le joueur l'a laissé.
+                bool resting = body.isKinematic || body.IsSleeping() || body.linearVelocity.sqrMagnitude < .0025f;
+                bool misplaced = body.position.y < HomePosition.y - .3f || Vector3.Distance(body.position, HomePosition) > 2.5f;
+                idleTime = resting && misplaced ? idleTime + Time.fixedDeltaTime : 0;
+                if (idleTime >= returnHomeAfter) { idleTime = 0; ReturnToSupport(); return; }
+            }
             // Rescue only objects outside the playable room, never objects resting on its floor.
             bool lost = body.position.y < lostHeight || Vector3.Distance(body.position, HomePosition) > 15;
             lostTime = lost ? lostTime + Time.fixedDeltaTime : 0;

@@ -34,7 +34,7 @@ namespace NuclearShift.Editor
             foreach (var hand in rig.GetComponentsInChildren<NearFarInteractor>(true))
             {
                 hand.enableNearCasting = true;
-                hand.enableFarCasting = false;
+                hand.enableFarCasting = true; // Rayons gardés pour les mains et les manettes.
                 if (hand.nearInteractionCaster is SphereInteractionCaster caster)
                 {
                     caster.castRadius = .04f;
@@ -47,10 +47,10 @@ namespace NuclearShift.Editor
             foreach (var visual in rig.GetComponentsInChildren<CurveVisualController>(true))
             {
                 if (!(visual.curveInteractionDataProvider is NearFarInteractor)) continue;
-                visual.enabled = false;
+                visual.enabled = true;
                 if (visual.lineRenderer != null)
                 {
-                    visual.lineRenderer.enabled = false;
+                    visual.lineRenderer.enabled = true;
                     PrefabUtility.RecordPrefabInstancePropertyModifications(visual.lineRenderer);
                 }
                 PrefabUtility.RecordPrefabInstancePropertyModifications(visual);

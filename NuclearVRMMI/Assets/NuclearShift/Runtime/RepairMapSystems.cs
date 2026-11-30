@@ -14,28 +14,27 @@ namespace NuclearShift
         public AudioSource phoneRing;
         public Renderer phoneLamp;
         public Transform[] keys;
-        public float Cooling {get;private set;}=.65f;
+        float cooling=.65f;
+        public float Cooling => game != null && game.Round.JournalMode ? RepairRound.NotchValue(game.Round.SliderNotch) : cooling;
         public bool[] KeyTurned {get;private set;}=new bool[2];
-        public bool Acknowledged {get;private set;}
         /// <summary>Set by PlantMeltdown while it drives the lights itself.</summary>
         public bool LightingOverride {get;set;}
         float heat=284,age;
         int lastRound=-1;RepairPhase lastPhase;
         MaterialPropertyBlock block;
-        public void SetCooling(float v){Cooling=Mathf.Clamp01(v);}
-        public void Acknowledge(){if(!Acknowledged)PlantFeedbackAudio.Play(PlantFeedbackAudio.Cue.Confirm,transform,.6f);Acknowledged=true;if(game!=null&&game.alarm!=null)game.alarm.Stop();}
+        public void SetCooling(float v){if(game!=null&&game.Round.JournalMode)game.Round.SetSlider(v);else cooling=Mathf.Clamp01(v);}
         public void AnswerPhone(){if(phoneRing!=null)phoneRing.Stop();}
         public void TurnKey(int index)
-        {if(game==null||index<0||index>1||game.Round.Phase==RepairPhase.Ready||game.Round.Phase==RepairPhase.Complete)return;if(game.Round.ScramUsed){game.Round.EmergencyScram();return;}KeyTurned[index]=!KeyTurned[index];if(KeyTurned[0]&&KeyTurned[1]&&game.Round.EmergencyScram()&&game.shutdown!=null)game.shutdown.Play();Refresh();}
+        {if(game!=null&&game.Round.JournalMode){game.Round.ToggleJournalKey(index);Refresh();return;}if(game==null||index<0||index>1||game.Round.Phase==RepairPhase.Ready||game.Round.Phase==RepairPhase.Complete)return;if(game.Round.ScramUsed){game.Round.EmergencyScram();return;}KeyTurned[index]=!KeyTurned[index];if(KeyTurned[0]&&KeyTurned[1]&&game.Round.EmergencyScram()&&game.shutdown!=null)game.shutdown.Play();Refresh();}
         void Update()
         {
             if(game==null)return;
             var r=game.Round;
-            if(r.Playable&&r.Task==RepairTask.Valve)r.DriftValve(Time.deltaTime*(.009f+(1-Cooling)*.012f));
+            if(!r.JournalMode&&r.Playable&&r.Task==RepairTask.Valve)r.DriftValve(Time.deltaTime*(.009f+(1-Cooling)*.012f));
             heat=Mathf.MoveTowards(heat,Mathf.Lerp(285,1150,r.Core)+r.LeverValue*40-Cooling*30,Time.deltaTime*(r.Meltdown?400:60));
             if(lastRound!=r.Round||lastPhase!=r.Phase)
             {
-                if(r.Phase==RepairPhase.Briefing){Acknowledged=false;if(r.Round==0){KeyTurned[0]=KeyTurned[1]=false;Cooling=.65f;}if(phoneRing!=null){if(r.Task==RepairTask.Sensors)phoneRing.Play();else phoneRing.Stop();}}
+                if(r.Phase==RepairPhase.Briefing){if(r.Round==0){KeyTurned[0]=KeyTurned[1]=false;cooling=.65f;}if(phoneRing!=null){if(r.Task==RepairTask.Sensors)phoneRing.Play();else phoneRing.Stop();}}
                 if(r.Phase==RepairPhase.Complete)AnswerPhone();lastRound=r.Round;lastPhase=r.Phase;
             }
             age+=Time.deltaTime;Refresh();
@@ -44,17 +43,18 @@ namespace NuclearShift
         {
             if(game==null)return;
             var r=game.Round;bool active=r.Phase!=RepairPhase.Ready&&r.Phase!=RepairPhase.Complete;
-            bool electricFault=active&&r.Task==RepairTask.Fuse&&r.Phase!=RepairPhase.Success;
-            bool critical=active&&!r.Training&&(r.Phase==RepairPhase.Failed||r.Core>.72f||r.Playable&&r.Remaining<5)||r.Meltdown;
+            bool electricFault=!r.JournalMode&&active&&r.Task==RepairTask.Fuse&&r.Phase!=RepairPhase.Success;
+            bool critical=active&&!r.Training&&(r.JournalMode?r.ActiveFaults>0:(r.Phase==RepairPhase.Failed||r.Core>.72f||r.Playable&&r.Remaining<5))||r.Meltdown;
             if(tension!=null)tension.text=electricFault?"0 kV":"400 kV";
-            if(temperature!=null)temperature.text=$"{heat:0} °C";
-            if(flow!=null)flow.text=$"{Cooling*30:0.0} m³/s";
-            if(systemStatus!=null)systemStatus.text=$"DÉBIT {Cooling*100:0} %  •  {(Acknowledged?"ALARME ACQUITTÉE":"ORANGE = POSTE À RÉPARER")}\nCLÉS : {(KeyTurned[0]?"1 ON":"1 OFF")} / {(KeyTurned[1]?"2 ON":"2 OFF")}  •  {(r.ScramUsed?"SCRAM UTILISÉ":"2 CLÉS = SCRAM (une fois)")}";
+            if(temperature!=null)temperature.SetText("{0:0} °C",heat);
+            if(flow!=null){if(r.JournalMode)flow.SetText("CRAN {0}  •  {1:0.0} m³/s",r.SliderNotch,Cooling*30);else flow.SetText("{0:0.0} m³/s",Cooling*30);}
+            if(systemStatus!=null && game.UsesJournal)systemStatus.SetText("");
+            else if(systemStatus!=null)systemStatus.text=$"DÉBIT {Cooling*100:0} %  •  ORANGE = POSTE À RÉPARER\nCLÉS : {(KeyTurned[0]?"1 ON":"1 OFF")} / {(KeyTurned[1]?"2 ON":"2 OFF")}  •  {(r.ScramUsed?"SCRAM UTILISÉ":"2 CLÉS = SCRAM (une fois)")}";
             Segments(powerSegments,r.LeverValue,.45f,.60f);Segments(pressureSegments,r.ValveValue,.4f,.65f);
-            float[] values={electricFault?0:1,r.ValveValue,r.LeverValue,r.Core,Cooling};
-            for(int s=0;s<5;s++)for(int k=0;k<10;k++){int index=s*10+k;if(index<screenSegments.Length)Tint(screenSegments[index],k<Mathf.CeilToInt(values[s]*10)?new Color(.15f,.85f,.35f):new Color(.035f,.07f,.055f));}
-            for(int i=0;i<pumpLamps.Length;i++)Tint(pumpLamps[i],!r.IsPumpOn(i)?new Color(1,.48f,.04f):new Color(.1f,.7f,.25f));
-            for(int i=0;i<keys.Length;i++)if(keys[i]!=null)keys[i].localRotation=Quaternion.Euler(0,KeyTurned[i]?90:0,0);
+
+            for(int s=0;s<5;s++)for(int k=0;k<10;k++){int index=s*10+k;if(index<screenSegments.Length)Tint(screenSegments[index],k<Mathf.CeilToInt((s==0?(electricFault?0:1):s==1?r.ValveValue:s==2?r.LeverValue:s==3?r.Core:Cooling)*10)?new Color(.15f,.85f,.35f):new Color(.035f,.07f,.055f));}
+            for(int i=0;i<pumpLamps.Length;i++)Tint(pumpLamps[i],!r.IsPumpOn(i)?(r.JournalMode?new Color(.025f,.11f,.05f):new Color(1,.48f,.04f)):new Color(.1f,.7f,.25f));
+            for(int i=0;i<keys.Length;i++)if(keys[i]!=null)keys[i].localRotation=Quaternion.Euler(0,(r.JournalMode?r.KeyFlat(i):KeyTurned[i])?90:0,0);
             if(!LightingOverride)
             {
                 foreach(var l in alarmLights)if(l!=null){l.enabled=critical;l.intensity=1.8f+Mathf.Sin(age*(r.Core>.85f?9:5))*.6f;}

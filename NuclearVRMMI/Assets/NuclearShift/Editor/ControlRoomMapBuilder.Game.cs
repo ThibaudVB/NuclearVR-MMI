@@ -51,7 +51,7 @@ namespace NuclearShift.Editor
             ConvertMaterials();
             RepairCurvedGeometry();
             foreach(var r in parts.Values){r.lightProbeUsage=LightProbeUsage.Off;r.reflectionProbeUsage=ReflectionProbeUsage.Off;r.shadowCastingMode=ShadowCastingMode.On;r.receiveShadows=true;if(r.name=="Voile_Air")r.gameObject.SetActive(false);}
-            PrepareSurface();WireLever();WirePumps();WireFuses();WireValve();WireSensors();WireAuxiliaries();WireScreens();BuildLaunchPanel();BuildMissionDisplay();PhysicsBoundaries();Audio();Lights();FinishSurface();EnhanceEnvironment();
+            PrepareSurface();HideUnusedDeskButtons();WireLever();WirePumps();WireFuses();WireValve();WireSensors();WireAuxiliaries();WireScreens();BuildLaunchPanel();BuildShiftDisplay();PhysicsBoundaries();Audio();Lights();FinishSurface();EnhanceEnvironment();
             rig.transform.SetPositionAndRotation(new Vector3(0,0,-.12f),Quaternion.identity);rig.CameraYOffset=1.65f;
             if(rig.CameraFloorOffsetObject!=null&&rig.CurrentTrackingOriginMode!=UnityEngine.XR.TrackingOriginModeFlags.Floor){var p=rig.CameraFloorOffsetObject.transform.localPosition;p.y=1.65f;rig.CameraFloorOffsetObject.transform.localPosition=p;}
             if(rig.Camera!=null){rig.Camera.transform.localRotation=Quaternion.identity;rig.Camera.farClipPlane=180;var pointer=root.gameObject.AddComponent<PlantDesktopPointer>();pointer.playerCamera=rig.Camera;rig.Camera.clearFlags=CameraClearFlags.SolidColor;rig.Camera.backgroundColor=new Color(.008f,.015f,.04f);}
@@ -98,6 +98,12 @@ namespace NuclearShift.Editor
             var lever=pivot.gameObject.AddComponent<PlantLever>();lever.game=plant;lever.control=PlantControl.Power;lever.handle=handle;lever.colliders.Clear();lever.colliders.Add(MeshBox(P("Levier_Puissance_01",5),.012f));Marker(frame,0,new Vector3(.085f,.01f,0));
             systems.powerSegments=Enumerable.Range(1,12).Select(i=>P("Jauge_Puissance_01",i)).ToArray();
         }
+        static void HideUnusedDeskButtons()
+        {
+            foreach (var part in parts)
+                if (part.Key.StartsWith("Bouton_Lumineux_01/") || part.Key.StartsWith("Bouton_Lumineux_02/"))
+                    part.Value.gameObject.SetActive(false);
+        }
         static void WirePumps()
         {
             for(int i=0;i<3;i++)
@@ -106,7 +112,6 @@ namespace NuclearShift.Editor
             label.fontStyle = FontStyles.Bold;
             label.textWrappingMode = TextWrappingModes.NoWrap;
             var col=frame.gameObject.AddComponent<BoxCollider>();col.center=frame.InverseTransformPoint(P(name,3).bounds.center);col.size=new Vector3(.045f,.04f,.05f);var button=frame.gameObject.AddComponent<RepairInputButton>();button.game=repairs;button.task=RepairTask.Procedure;button.index=i;button.click=click;Poke(button,col);if(i==0)Marker(frame,1,new Vector3(.035f,.01f,0));}
-            var backup=Frame("Bouton_Lumineux_01");ButtonPlate(backup,"SECOURS POMPES");var backupInput=backup.gameObject.AddComponent<RepairInputButton>();backupInput.game=repairs;backupInput.task=RepairTask.Procedure;backupInput.index=3;backupInput.click=click;Poke(backupInput,MeshBox(P("Bouton_Lumineux_01",2)));
         }
         static void WireFuses()
         {
@@ -142,7 +147,6 @@ namespace NuclearShift.Editor
         }
         static void WireAuxiliaries()
         {
-            var alarm=Frame("Bouton_Lumineux_02");ButtonPlate(alarm,"ACQUIT. ALARME");var ack=alarm.gameObject.AddComponent<RepairAuxButton>();ack.systems=systems;ack.action=RepairAuxAction.Acknowledge;Poke(ack,MeshBox(P("Bouton_Lumineux_02",2)));
             var sliderFrame=Frame("Curseur_01");var sliderGrip=G("MovingFlowSlider",sliderFrame);sliderGrip.position=P("Curseur_01",2).bounds.center;P("Curseur_01",2).transform.SetParent(sliderGrip,true);P("Curseur_01",3).transform.SetParent(sliderGrip,true);var slider=sliderFrame.gameObject.AddComponent<RepairFlowSlider>();slider.systems=systems;slider.grip=sliderGrip;slider.colliders.Clear();slider.colliders.Add(MeshBox(P("Curseur_01",2),.012f));
             var emergency=Frame("Panneau_Urgence_2_Cles_01");
             for(int i=0;i<2;i++){int stem=i==0?30:35,head=stem+1;var anchor=G("EmergencyKey_"+i,emergency);anchor.position=P("Panneau_Urgence_2_Cles_01",stem).bounds.center;var moving=G("KeyTurn_"+i,anchor);P("Panneau_Urgence_2_Cles_01",stem).transform.SetParent(moving,true);P("Panneau_Urgence_2_Cles_01",head).transform.SetParent(moving,true);systems.keys[i]=moving;var key=anchor.gameObject.AddComponent<RepairAuxButton>();key.systems=systems;key.action=i==0?RepairAuxAction.KeyOne:RepairAuxAction.KeyTwo;Poke(key,MeshBox(P("Panneau_Urgence_2_Cles_01",head),.018f));}
@@ -165,12 +169,13 @@ namespace NuclearShift.Editor
             var panel=G("IntegratedReadyAndTutorialPanel",root,new Vector3(0,.766f,.64f),Quaternion.Euler(-12.5f,0,0));Box("RecessedStartPlate",panel,Vector3.zero,new Vector3(.34f,.012f,.17f),dark);
             for(int i=0;i<2;i++){var prefab=UserGlbImport.Prefab("Bouton_Lumineux");var t=Object.Instantiate(prefab,panel).transform;t.name=i==0?"ReadyButton":"TutorialButton";t.localPosition=new Vector3(i==0?-.085f:.085f,.008f,.01f);t.localRotation=Quaternion.identity;t.localScale=Vector3.one*1.65f;var cap=t.GetComponentsInChildren<MeshRenderer>().Single(r=>r.name=="Bouton_Lumineux_2");cap.sharedMaterial=i==0?green:amber;var button=t.gameObject.AddComponent<PlantPushButton>();button.game=plant;button.action=i==0?PlantAction.BeginShift:PlantAction.BeginTutorial;button.cap=cap.transform;button.travel=.004f;button.clickSound=click;Poke(button,MeshBox(cap,.008f));Text(panel,"StartLabel_"+i,i==0?"PRÊT":"TUTORIEL",new Vector3(i==0?-.085f:.085f,.01f,-.055f),new Vector2(.15f,.032f),16,new Color(.86f,.9f,.75f),Quaternion.Euler(90,0,0));}
         }
-        static void BuildMissionDisplay()
+        static void BuildShiftDisplay()
         {
-            var panel=G("IntegratedMissionMonitor",root,new Vector3(0,1.68f,1.3f));Box("MonitorFrame",panel,Vector3.zero,new Vector3(1.06f,.44f,.045f),dark);var grip=Box("MonitorGrip",panel,new Vector3(0,-.235f,0),new Vector3(.30f,.035f,.055f),ink,true);var rb=panel.gameObject.AddComponent<Rigidbody>();rb.isKinematic=true;rb.useGravity=false;var grab=panel.gameObject.AddComponent<XRGrabInteractable>();grab.trackRotation=true;grab.matchAttachRotation=true;grab.attachEaseInTime=0;grab.throwOnDetach=false;grab.useDynamicAttach=true;grab.movementType=XRBaseInteractable.MovementType.Kinematic;grab.colliders.Clear();grab.colliders.Add(grip.GetComponent<Collider>());panel.gameObject.AddComponent<RepairMovableMonitor>();
-            repairs.clock=Text(panel,"ShiftAndFaultTimer","PRÊT POUR LE QUART",new Vector3(0,.15f,-.025f),new Vector2(1,.07f),30,new Color(.5f,1,.6f));repairs.objective=Text(panel,"CurrentInstruction","UNE PANNE À LA FOIS",new Vector3(0,0,-.025f),new Vector2(1,.24f),25,new Color(.8f,.95f,.8f));repairs.summary=Text(panel,"LivesAndProgress","3 CHANCES",new Vector3(0,-.16f,-.025f),new Vector2(1,.06f),19,new Color(1,.65f,.19f));
-
+            var panel = root.Find("IntegratedReadyAndTutorialPanel");
+            repairs.clock = Text(panel, "ShiftAndChances", "05:00   •   CŒUR 15 %",
+                new Vector3(0, .016f, .088f), new Vector2(.3f, .033f), 19, new Color(.5f, 1, .6f), Quaternion.Euler(90, 0, 0));
         }
+
         static void PhysicsBoundaries()
         {
             var floor=G("PlayableFloor",root,new Vector3(0,-.055f,0));floor.gameObject.AddComponent<BoxCollider>().size=new Vector3(5,.1f,4.4f);
@@ -193,7 +198,7 @@ namespace NuclearShift.Editor
         public static void Validate()
         {
             var game=Object.FindAnyObjectByType<RepairGameController>();if(game==null)throw new InvalidOperationException("No active game.");
-            if(game.stationLamps.Any(x=>x==null)||game.fuses.Any(x=>x==null)||game.switchHandles.Any(x=>x==null)||game.clock==null||game.objective==null)throw new InvalidOperationException("Missing game references.");
+            if(game.stationLamps.Any(x=>x==null)||game.fuses.Any(x=>x==null)||game.switchHandles.Any(x=>x==null)||game.clock==null)throw new InvalidOperationException("Missing game references.");
             if(game.GetComponentsInChildren<PlantLever>().Length!=1||game.GetComponentsInChildren<RepairValve>().Length!=1||game.GetComponentsInChildren<RepairFlowSlider>().Length!=1||game.GetComponentsInChildren<RepairFuseSocket>().Length!=1)throw new InvalidOperationException("Missing physical controls.");
             foreach(var input in game.GetComponentsInChildren<XRBaseInteractable>())if(input.colliders.Count==0)throw new InvalidOperationException("Missing collider: "+input.name);
             Physics.SyncTransforms();if(!Physics.Raycast(new Vector3(0,.2f,-.12f),Vector3.down,out var hit,.5f)||hit.collider.name!="PlayableFloor")throw new InvalidOperationException("Spawn floor missing.");

@@ -51,8 +51,16 @@ namespace NuclearShift
             {
                 if(keyboard.tKey.wasPressedThisFrame)Execute(PlantAction.BeginTutorial);
                 float delta=Time.deltaTime*.25f;
-                if(keyboard.digit1Key.isPressed)SetControl(PlantControl.Power,repairs.Round.LeverValue-delta);
-                if(keyboard.digit2Key.isPressed)SetControl(PlantControl.Power,repairs.Round.LeverValue+delta);
+                if (repairs.Round.JournalMode)
+                {
+                    if(keyboard.digit1Key.wasPressedThisFrame)SetControl(PlantControl.Power,repairs.Round.LeverValue-.25f);
+                    if(keyboard.digit2Key.wasPressedThisFrame)SetControl(PlantControl.Power,repairs.Round.LeverValue+.25f);
+                }
+                else
+                {
+                    if(keyboard.digit1Key.isPressed)SetControl(PlantControl.Power,repairs.Round.LeverValue-delta);
+                    if(keyboard.digit2Key.isPressed)SetControl(PlantControl.Power,repairs.Round.LeverValue+delta);
+                }
                 if(keyboard.leftArrowKey.isPressed)repairs.Round.SetValve(repairs.Round.ValveValue-delta);
                 if(keyboard.rightArrowKey.isPressed)repairs.Round.SetValve(repairs.Round.ValveValue+delta);
                 if(keyboard.qKey.wasPressedThisFrame)repairs.Round.PressSwitch(0);
@@ -62,8 +70,17 @@ namespace NuclearShift
                 if(keyboard.sKey.wasPressedThisFrame)repairs.Round.SelectSensor(1);
                 if(keyboard.dKey.wasPressedThisFrame)repairs.Round.SelectSensor(2);
                 var systems=GetComponent<RepairMapSystems>();
-                if(systems!=null&&keyboard.spaceKey.wasPressedThisFrame)systems.Acknowledge();
-                if(systems!=null&&keyboard.kKey.wasPressedThisFrame){systems.TurnKey(0);systems.TurnKey(1);}
+                if(systems!=null&&keyboard.kKey.wasPressedThisFrame)
+                {
+                    systems.TurnKey(0);
+                    if(!repairs.Round.JournalMode)systems.TurnKey(1);
+                }
+                if (systems!=null&&repairs.Round.JournalMode)
+                {
+                    if(keyboard.lKey.wasPressedThisFrame)systems.TurnKey(1);
+                    if(keyboard.digit3Key.wasPressedThisFrame)systems.SetCooling(systems.Cooling-.25f);
+                    if(keyboard.digit4Key.wasPressedThisFrame)systems.SetCooling(systems.Cooling+.25f);
+                }
                 return;
             }
             if (keyboard.gKey.wasPressedThisFrame) Execute(PlantAction.StartDiesel);

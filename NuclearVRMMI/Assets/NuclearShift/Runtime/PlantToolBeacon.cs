@@ -1,0 +1,116 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace NuclearShift
+{
+    /// <summary>
+    /// Gyrophare posé à côté d'un outil. Éteint par défaut ; quand il est en alerte, la lumière rouge
+    /// pulse (une pulsation par <see cref="period"/>) et un bip part au début de chaque pulsation.
+    /// Usage plus tard : PlantToolBeacon.For(RepairTask.Valve)?.SetAlert(true);
+    /// En test : cocher « Alerting » dans l'Inspector pendant le Play mode.
+    /// </summary>
+    [DisallowMultipleComponent]
+    public sealed class PlantToolBeacon : MonoBehaviour
+    {
+        static readonly List<PlantToolBeacon> All = new List<PlantToolBeacon>();
+        static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
+        static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+
+        public RepairTask task;
+        [Tooltip("Coché = gyrophare en alerte (pulsation + bip).")]
+        public bool alerting;
+        [Tooltip("Durée d'une pulsation en secondes (1 = rythme classique).")]
+        [Range(.5f, 2f)] public float period = 1f;
+        public Color color = new Color(1f, .05f, .02f);
+        [Tooltip("Parties du dôme qui s'illuminent.")]
+        public Renderer[] lenses;
+        public Light glow;
+        [HideInInspector] public float glowIntensity = 1.6f; // ancien réglage, remplacé par peakIntensity
+        [Tooltip("Intensité de la lumière rouge au pic de la pulsation.")]
+        public float peakIntensity = 2f;
+        [Tooltip("Portée de la lumière rouge (m) : courte pour rester sur l'outil.")]
+        public float glowRange = .7f;
+        [Tooltip("Émission du dôme au pic (au-delà, le bloom rend la couleur floue).")]
+        public float peakEmission = 4f;
+        [Tooltip("Lueur du dôme quand le gyrophare est éteint ou entre deux pulsations.")]
+        public float idleEmission = .35f;
+        public AudioSource beep;
+
+        MaterialPropertyBlock block;
+        float phase;
+        bool wasAlerting;
+
+        public static PlantToolBeacon For(RepairTask task)
+        {
+            foreach (var b in All) if (b != null && b.task == task) return b;
+            return null;
+        }
+
+        public static void SetAll(bool on)
+        {
+            foreach (var b in All) if (b != null) b.SetAlert(on);
+        }
+
+        public void SetAlert(bool on) => alerting = on;
+
+        void OnEnable()
+        {
+            All.Add(this);
+            block ??= new MaterialPropertyBlock();
+            // Tout le dôme s'allume, pas seulement le capuchon.
+            var dome = new List<Renderer>();
+            if (lenses != null) foreach (var r in lenses) if (r != null && !dome.Contains(r)) dome.Add(r);
+            foreach (var r in GetComponentsInChildren<Renderer>(true))
+                if (r.sharedMaterial != null && r.sharedMaterial.name.StartsWith("Gyrophare_Alarme_Lens") && !dome.Contains(r)) dome.Add(r);
+            lenses = dome.ToArray();
+            if (glow != null) { glow.range = glowRange; glow.shadows = LightShadows.None; }
+            Apply(0);
+        }
+        void OnDisable() { All.Remove(this); if (beep != null) beep.Stop(); Apply(0); }
+
+        void Update()
+        {
+            if (!alerting)
+            {
+                if (wasAlerting) { wasAlerting = false; Apply(0); }
+                return;
+            }
+            if (!wasAlerting) { wasAlerting = true; phase = 0; Beep(); }
+            else
+            {
+                phase += Time.deltaTime / Mathf.Max(.1f, period);
+                if (phase >= 1) { phase -= Mathf.Floor(phase); Beep(); }
+            }
+            // Pulsation pleine et douce, au maximum pile sur le bip (cos² : 1 au bip, 0 à mi-période).
+            float c = Mathf.Cos(phase * Mathf.PI);
+            Apply(c * c);
+        }
+
+        void Beep()
+        {
+            if (beep != null && beep.clip != null) beep.PlayOneShot(beep.clip);
+        }
+
+        void Apply(float level)
+        {
+            if (glow != null)
+            {
+                glow.color = color;
+                glow.range = glowRange;
+                glow.intensity = peakIntensity * level;
+                glow.enabled = level > .01f;
+            }
+            if (lenses == null) return;
+            block ??= new MaterialPropertyBlock();
+            foreach (var lens in lenses)
+            {
+                if (lens == null) continue;
+                lens.GetPropertyBlock(block);
+                // Éteint : verre rouge profond et net. Allumé : rouge saturé, sans virer au blanc.
+                block.SetColor(EmissionId, color * Mathf.Lerp(idleEmission, peakEmission, level));
+                block.SetColor(BaseColorId, Color.Lerp(new Color(.5f, .012f, .006f), color, level));
+                lens.SetPropertyBlock(block);
+            }
+        }
+    }
+}

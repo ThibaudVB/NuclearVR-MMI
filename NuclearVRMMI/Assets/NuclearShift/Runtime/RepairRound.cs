@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 namespace NuclearShift
 {
     public enum RepairTask { Lever, Procedure, Fuse, Sensors, Valve }
@@ -8,7 +8,7 @@ namespace NuclearShift
     /// open heats the core, an ignored fault makes it surge. Core at 100 % = meltdown (the station explodes).
     /// The number of repairs is never announced: only the core temperature and the time to dawn are shown.
     /// </summary>
-    public sealed class RepairRound
+    public sealed partial class RepairRound
     {
         public const float ShiftDuration=300;
         public const int TutorialTasks=5;
@@ -55,6 +55,7 @@ namespace NuclearShift
 
         public void Start(bool training)
         {
+            Journal=null;
             Training=training;Round=Score=Step=0;Hold=0;Won=Meltdown=ScramUsed=false;ScramProtection=0;ShiftRemaining=ShiftDuration;
             Core=PeakCore=training?0:.15f;rng=Deterministic?new Random(1234):new Random();bagIndex=5;
             Task=NextTask();Brief();
@@ -87,6 +88,7 @@ namespace NuclearShift
         {
             if(dt<=0||float.IsNaN(dt)||float.IsInfinity(dt))return;
             dt=Math.Min(dt,.1f);
+            if (JournalMode) { TickJournal(dt); return; }
             if(!Running)return;
             if(!Training)
             {
@@ -131,8 +133,8 @@ namespace NuclearShift
             if(Core>=1){Meltdown=true;Won=false;Phase=RepairPhase.Complete;Feedback="FUSION DU CŒUR — la centrale a explosé. PRÊT pour rejouer.";}
         }
         static float Clamp01(float v)=>Math.Max(0,Math.Min(1,v));
-        public void SetLever(float value){if(Playable&&Task==RepairTask.Lever&&!float.IsNaN(value))LeverValue=Clamp01(value);}
-        public void SetValve(float value){if(!Playable||Task!=RepairTask.Valve||float.IsNaN(value))return;
+        public void SetLever(float value){if(float.IsNaN(value))return;if(JournalMode){SetJournalLever(value);return;}if(Playable&&Task==RepairTask.Lever)LeverValue=Clamp01(value);}
+        public void SetValve(float value){if(float.IsNaN(value))return;if(JournalMode){SetJournalValve(value);return;}if(!Playable||Task!=RepairTask.Valve)return;
             // Cumulate travel: a slow hand or keyboard turn moves less than 1 % per frame but must still count.
             valveTravel+=Math.Abs(value-ValveValue);valveMoved|=valveTravel>.01f;ValveValue=Clamp01(value);}
         public void DriftValve(float delta){if(Playable&&Task==RepairTask.Valve&&!float.IsNaN(delta))ValveValue=Clamp01(ValveValue+delta);}
@@ -141,6 +143,7 @@ namespace NuclearShift
 
         public bool IsPumpOn(int index)
         {
+            if (JournalMode) return journalPumps[index];
             if (Task != RepairTask.Procedure || (!Playable && Phase != RepairPhase.Briefing && Phase != RepairPhase.Success))
                 return true;
 
@@ -150,6 +153,7 @@ namespace NuclearShift
 
         public void PressSwitch(int index)
         {
+            if (JournalMode) { ToggleJournalPump(index); return; }
             if (!Playable || Task != RepairTask.Procedure || index < 0 || index >= PumpOrder.Length)
                 return;
 
@@ -176,7 +180,7 @@ namespace NuclearShift
             ScramUsed=true;Core=Math.Max(0,Core-.4f);ScramProtection=8;Feedback="SCRAM ! Barres de contrôle insérées — le cœur refroidit.";return true;
         }
         public void InsertFuse(int color){if(!Playable||Task!=RepairTask.Fuse)return;if(color==FuseColor)Win();else Feedback="Mauvaise couleur : chercher "+ColorName+".";}
-        public void SelectSensor(int index){if(!Playable||Task!=RepairTask.Sensors)return;if(index==FaultySensor)Win();else Feedback="Comparer les trois valeurs. Deux sont identiques : la troisième est fausse.";}
+        public void SelectSensor(int index){if(JournalMode){CycleJournalGauge(index);return;}if(!Playable||Task!=RepairTask.Sensors)return;if(index==FaultySensor)Win();else Feedback="Comparer les trois valeurs. Deux sont identiques : la troisième est fausse.";}
         public string ColorName=>new[]{"ROUGE","BLEU","VERT","JAUNE"}[FuseColor];
         public string Instruction=>Task==RepairTask.Lever?(UsesSegmentGauge?"PUISSANCE : ramener le levier entre 45 et 60 % et le tenir.":"PUISSANCE : garder l'aiguille dans le vert."):Task==RepairTask.Procedure?(BackupProcedure?"POMPES : relever les leviers dans l’ordre indiqué dans le classeur.":"PROCÉDURE : VANNE A > POMPE 2 > POMPE 1."):Task==RepairTask.Fuse?"FUSIBLE : prendre le "+ColorName+" et le placer dans le logement éclairé.":Task==RepairTask.Sensors?"CAPTEUR : comparer T1, T2 et SECOURS. Appuyer sur celui qui est différent.":"VANNE : tourner la roue, puis garder la pression dans le vert.";
         void Win()

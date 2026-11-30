@@ -32,9 +32,14 @@ namespace NuclearShift
                 if(input!=null && input.game!=null)
                 {
                     var r=input.game.Round;int i=input.index,step=i==0?1:i==2?2:3;
-                    return input.game.backupProcedure?r.IsPumpOn(i):r.Task==RepairTask.Procedure&&r.Step>=step;
+                    return r.JournalMode||input.game.backupProcedure?r.IsPumpOn(i):r.Task==RepairTask.Procedure&&r.Step>=step;
                 }
-                if(auxiliary!=null&&auxiliary.systems!=null)return auxiliary.systems.KeyTurned[auxiliary.action==RepairAuxAction.KeyOne?0:1];
+                if(auxiliary!=null&&auxiliary.systems!=null)
+                {
+                    int key=auxiliary.action==RepairAuxAction.KeyOne?0:1;
+                    var round=auxiliary.systems.game?.Round;
+                    return round!=null&&round.JournalMode?round.KeyFlat(key):auxiliary.systems.KeyTurned[key];
+                }
                 return false;
             }
         }
@@ -49,7 +54,8 @@ namespace NuclearShift
         public bool UsesPhysicalInput(IXRSelectInteractor actor)
         {
             if(!isActiveAndEnabled || actor is XRPokeInteractor || actor is XRRayInteractor)return false;
-            return !(actor is NearFarInteractor nearFar) || nearFar.selectionRegion.Value!=NearFarInteractor.Region.Far;
+            // Manette : le geste marche aussi à distance, en suivant le point visé par le rayon.
+            return !(actor is NearFarInteractor nearFar) || nearFar.selectionRegion.Value!=NearFarInteractor.Region.Far || PlantControllerInput.IsController(actor);
         }
         Vector3 HandVector()
         {

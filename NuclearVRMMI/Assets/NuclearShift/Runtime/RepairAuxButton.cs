@@ -4,7 +4,7 @@ using UnityEngine.XR.Interaction.Toolkit;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
 namespace NuclearShift
 {
-    public enum RepairAuxAction { Acknowledge, KeyOne, KeyTwo, Phone }
+    public enum RepairAuxAction { KeyOne = 1, KeyTwo = 2, Phone = 3 }
     [RequireComponent(typeof(XRSimpleInteractable))]
     public sealed class RepairAuxButton : MonoBehaviour
     {
@@ -31,26 +31,35 @@ namespace NuclearShift
         Vector3 rest;
         void Start(){stroke=GetComponent<PlantButtonStroke>();if(cap!=null)rest=cap.localPosition;}
         void Update(){if(stroke!=null)return;if(cap!=null){var target=rest-((isSelected||Time.unscaledTime<=release)?Vector3.up*.006f:Vector3.zero);cap.localPosition=Vector3.MoveTowards(cap.localPosition,target,Time.unscaledDeltaTime*.072f);}}
+        bool ReadKey(int key)
+        {
+            var round = systems.game?.Round;
+            return round != null && round.JournalMode ? round.KeyFlat(key) : systems.KeyTurned[key];
+        }
+
         public void Press()
         {
             if(systems==null||Time.unscaledTime-last<.4f)return;
-            bool ackBefore=systems.Acknowledged;
             bool scramBefore=systems.game!=null&&systems.game.Round.ScramUsed;
-            bool keyBefore=action==RepairAuxAction.KeyOne?systems.KeyTurned[0]:systems.KeyTurned[1];
+            bool keyBefore=ReadKey(action==RepairAuxAction.KeyOne?0:1);
             bool phoneBefore=systems.phoneRing!=null&&systems.phoneRing.isPlaying;
             last=Time.unscaledTime;release=last+.18f;
             PlantFeedbackAudio.Play(action==RepairAuxAction.KeyOne||action==RepairAuxAction.KeyTwo?PlantFeedbackAudio.Cue.Switch:PlantFeedbackAudio.Cue.Click,transform);
             if(stroke!=null)stroke.Pulse();else if(cap!=null)cap.localPosition=rest-Vector3.up*.006f;
             switch(action)
             {
-                case RepairAuxAction.Acknowledge:systems.Acknowledge();break;
                 case RepairAuxAction.KeyOne:systems.TurnKey(0);break;
                 case RepairAuxAction.KeyTwo:systems.TurnKey(1);break;
                 case RepairAuxAction.Phone:systems.AnswerPhone();break;
             }
-            bool changed=action==RepairAuxAction.Acknowledge?!ackBefore&&systems.Acknowledged:
-                action==RepairAuxAction.Phone?phoneBefore:
-                (action==RepairAuxAction.KeyOne?systems.KeyTurned[0]:systems.KeyTurned[1])!=keyBefore||systems.game!=null&&systems.game.Round.ScramUsed!=scramBefore;
+            bool changed=action switch
+            {
+                RepairAuxAction.Phone => phoneBefore,
+                RepairAuxAction.KeyOne => ReadKey(0) != keyBefore,
+                RepairAuxAction.KeyTwo => ReadKey(1) != keyBefore,
+                _ => false
+            };
+            changed |= systems.game != null && systems.game.Round.ScramUsed != scramBefore;
             PlantVisualFeedback.Report(transform,changed?PlantFeedbackResult.Accepted:PlantFeedbackResult.Unavailable);
         }
     }

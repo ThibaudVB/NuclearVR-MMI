@@ -43,9 +43,9 @@ namespace NuclearShift
             if(stroke!=null)stroke.Pulse();else if(cap!=null)cap.localPosition=rest-Vector3.up*.006f;
             if(click!=null)PlantFeedbackAudio.Custom(click,transform,.8f);
             else PlantFeedbackAudio.Play(PlantFeedbackAudio.Cue.Click,transform);
-            if(relevant&&game.Round.Score==score)
+            if(!game.Round.JournalMode && relevant&&game.Round.Score==score)
                 PlantFeedbackAudio.Play(game.Round.Step>step?PlantFeedbackAudio.Cue.Confirm:PlantFeedbackAudio.Cue.Reject,transform,.7f);
-            PlantVisualFeedback.Report(transform,!relevant?PlantFeedbackResult.Unavailable:game.Round.Score>score||game.Round.Step>step?PlantFeedbackResult.Accepted:PlantFeedbackResult.Rejected);
+            if(!game.Round.JournalMode) PlantVisualFeedback.Report(transform,!relevant?PlantFeedbackResult.Unavailable:game.Round.Score>score||game.Round.Step>step?PlantFeedbackResult.Accepted:PlantFeedbackResult.Rejected);
             game.Refresh();
         }
         void Update(){if(stroke!=null)return;if(cap!=null){var target=rest-((isSelected||Time.unscaledTime<=release)?Vector3.up*.006f:Vector3.zero);cap.localPosition=Vector3.MoveTowards(cap.localPosition,target,Time.unscaledDeltaTime*.072f);}}

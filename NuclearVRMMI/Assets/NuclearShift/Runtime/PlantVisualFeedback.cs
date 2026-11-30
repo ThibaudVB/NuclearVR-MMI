@@ -156,6 +156,7 @@ namespace NuclearShift
         {
             if(game==null)return true;
             var round=game.Round;
+            if(game.UsesJournal)return push!=null?round.Phase==RepairPhase.Ready||round.Phase==RepairPhase.Complete||round.Training:round.Playable;
             if(input!=null)return round.Playable&&round.Task==input.task;
             if(valve!=null)return round.Playable&&round.Task==RepairTask.Valve;
             if(lever!=null)return round.Playable&&round.Task==RepairTask.Lever;
@@ -164,7 +165,6 @@ namespace NuclearShift
             if(auxiliary!=null)
             {
                 var systems=auxiliary.systems;if(systems==null)return false;
-                if(auxiliary.action==RepairAuxAction.Acknowledge)return round.Running&&!systems.Acknowledged;
                 if(auxiliary.action==RepairAuxAction.KeyOne||auxiliary.action==RepairAuxAction.KeyTwo)return round.Running&&!round.Training&&!round.ScramUsed;
             }
             return true;
@@ -174,7 +174,7 @@ namespace NuclearShift
             if(badge==null)return;
             if(game!=null&&game.Round.Score!=observedScore)
             {
-                if(game.Round.Score>observedScore&&((lever!=null&&game.Round.Task==RepairTask.Lever)||(valve!=null&&game.Round.Task==RepairTask.Valve)))Show(PlantFeedbackResult.Accepted);
+                if(!game.UsesJournal&&game.Round.Score>observedScore&&((lever!=null&&game.Round.Task==RepairTask.Lever)||(valve!=null&&game.Round.Task==RepairTask.Valve)))Show(PlantFeedbackResult.Accepted);
                 observedScore=game.Round.Score;
             }
             bool available=Relevant(),flash=IsShowingResult;
@@ -190,12 +190,12 @@ namespace NuclearShift
             float settle=flash?1+Mathf.Clamp01((pulseUntil-Time.unscaledTime-.4f)*4)*.12f:1;
             badge.localScale=Vector3.one;radius=size*settle;
             Color color=flash?result==PlantFeedbackResult.Accepted?new Color(.25f,1,.48f):result==PlantFeedbackResult.Rejected?new Color(1,.22f,.1f):new Color(1,.68f,.2f):selected?new Color(.9f,1,1):available?new Color(.25f,.85f,1):new Color(.6f,.64f,.68f);
-            bool precision=game!=null&&game.Round.Playable&&((lever!=null&&game.Round.Task==RepairTask.Lever)||(valve!=null&&game.Round.Task==RepairTask.Valve));
+            bool precision=game!=null&&!game.UsesJournal&&game.Round.Playable&&((lever!=null&&game.Round.Task==RepairTask.Lever)||(valve!=null&&game.Round.Task==RepairTask.Valve));
             bool inTarget=precision&&(lever!=null?game.Round.LeverValue>=.45f&&game.Round.LeverValue<=.6f:game.Round.ValveValue>=.4f&&game.Round.ValveValue<=.65f);
             if(selected&&precision&&!flash)color=inTarget?new Color(.3f,1,.5f):new Color(1,.68f,.2f);
             Tint(color);
             Progress=0;
-            if(game!=null&&game.Round.Playable&&game.Round.HoldTarget>0&&((lever!=null&&game.Round.Task==RepairTask.Lever)||(valve!=null&&game.Round.Task==RepairTask.Valve)))Progress=Mathf.Clamp01(game.Round.Hold/game.Round.HoldTarget);
+            if(game!=null&&!game.UsesJournal&&game.Round.Playable&&game.Round.HoldTarget>0&&((lever!=null&&game.Round.Task==RepairTask.Lever)||(valve!=null&&game.Round.Task==RepairTask.Valve)))Progress=Mathf.Clamp01(game.Round.Hold/game.Round.HoldTarget);
             float arc=selected&&precision&&inTarget?Mathf.Max(.06f,Progress):1;
             for(int i=0;i<=Segments;i++){float a=(90-360*arc*i/Segments)*Mathf.Deg2Rad;circle[i]=new Vector3(Mathf.Cos(a),Mathf.Sin(a),0)*radius;}
             ring.loop=arc>=1;ring.positionCount=circle.Length;ring.SetPositions(circle);ring.enabled=true;ring.startColor=ring.endColor=color;SetInk(ring,color);
