@@ -19,6 +19,6 @@ namespace NuclearShift
         public RepairNotebook book;
         public int direction;
         float last=-1;
-        public void Press(){if(Time.unscaledTime-last<.25f)return;last=Time.unscaledTime;book.Flip(direction);}
+        public void Press(){if(Time.unscaledTime-last<.25f)return;last=Time.unscaledTime;if(book!=null){int before=book.Page;book.Flip(direction);PlantVisualFeedback.Report(transform,book.Page!=before?PlantFeedbackResult.Accepted:PlantFeedbackResult.Unavailable);PlantFeedbackAudio.Play(PlantFeedbackAudio.Cue.Page,transform,.8f);}}
     }
 }

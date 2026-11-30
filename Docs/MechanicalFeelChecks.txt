@@ -1,0 +1,13 @@
+Unity 6000.4.0f1 — copie isolée du projet.
+
+MECHANICAL_INSTALL_PASS analog=4 switches=5 pressFeedback=18; existing models reused, XR rig and workstation placement preserved.
+MECHANICAL_SCENE_PASS: 4059 original transforms preserved; 14 supplied radio knob parts regrouped; all original meshes preserved, no objects removed or missing scripts; 4 analog controls, 5 mounted switches/keys, previous ambience and 8 physical props retained.
+MECHANICAL_QA_PASS: hand-driven lever detent, jitter hysteresis, stronger endpoint, continuous unselected values, switch threshold/single commit/cancel return, wrist key, valve visual/value sync, flow stops, held-radio volume/mute isolation, real XRI provider payload/multiplier, active-hand routing, bare-hand suppression, disabled-player respect and per-hand debounce. Controller motor sensation still requires Quest testing.
+PHYSICAL_QA_PASS: 8 props, radio collision, handle alignment, two-hand phone poses, actual XRI release velocity, floor collision without recall, support return, held return refusal, slow docking, lever travel/endstops, geometric button threshold, single action and spring return.
+PHYSICAL_SOCKET_QA_PASS: socket insertion pose preserved, socket-held body stable, no recall while inserted, lost fuse rescue, interrupted return can be regrabbed and thrown.
+
+Compilation supplémentaire avec UNITY_ANDROID contre les packages installés : réussie. Ceci ne constitue pas un build Android complet.
+Les tests haptiques utilisent le fournisseur/canal XRI simulé, avec amplitude et durée capturées : aucune mesure du moteur d’une manette physique.
+La sensation et le gain restent à vérifier sur Quest 3, ainsi que la cadence de la scène complète.
+L’exception Unity Editor QuickSearch préexistante reste présente dans les journaux ; aucune exception des nouvelles commandes en mode jeu.
+Sauvegarde exacte de la scène précédente conservée ; scène livrée identique à la version assemblée et contrôlée.

@@ -1,0 +1,10 @@
+Unity 6000.4.0f1 — copie isolée du projet, tests en mode jeu.
+
+PHYSICAL_INSTALL_PASS props=8, new plungers=7; existing art, command positions and XR origin preserved.
+PHYSICAL_QA_PASS: 8 props, radio collision, handle alignment, two-hand phone poses, actual XRI release velocity, floor collision without recall, support return, held return refusal, slow docking, lever travel/endstops, geometric button threshold, single action and spring return.
+PHYSICAL_SOCKET_QA_PASS: socket insertion pose preserved, socket-held body stable, no recall while inserted, lost fuse rescue, interrupted return can be regrabbed and thrown.
+PHYSICAL_SCENE_PASS: 4044 original transforms preserved, no removed objects or missing scripts, 8 independent supports and single grab transformers, 7 physical buttons.
+
+Le confort, les poses optiques et les performances Quest 3 restent à vérifier sur le casque.
+Aucun casque connecté pendant ces tests ; le message de sous-système de mains absent est attendu.
+Le journal contient aussi l’exception Unity Editor QuickSearch déjà observée avant cette étape ; aucune exception des interactions en jeu.

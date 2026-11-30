@@ -1,0 +1,771 @@
+{
+    "rigPosition": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": -0.11999999731779099
+    },
+    "rigScale": {
+        "x": 1.0,
+        "y": 1.0,
+        "z": 1.0
+    },
+    "cameraPosition": {
+        "x": 0.0,
+        "y": 1.649999976158142,
+        "z": -0.11999999731779099
+    },
+    "controls": [
+        {
+            "name": "Control_Cadran_03",
+            "type": "RepairInputButton",
+            "position": {
+                "x": 0.6918902397155762,
+                "y": 0.983745276927948,
+                "z": 0.30602705478668215
+            },
+            "colliderSize": {
+                "x": 0.07739877700805664,
+                "y": 0.10507547855377197,
+                "z": 0.10473072528839112
+            },
+            "horizontalDistance": 0.8125337958335877,
+            "active": true
+        },
+        {
+            "name": "Lever_Power",
+            "type": "PlantLever",
+            "position": {
+                "x": -0.964113175868988,
+                "y": 73.12744903564453,
+                "z": 0.08233645558357239
+            },
+            "colliderSize": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+            },
+            "horizontalDistance": 0.9851163625717163,
+            "active": false
+        },
+        {
+            "name": "DesktopSocketTarget",
+            "type": "RepairInputButton",
+            "position": {
+                "x": 0.2867110073566437,
+                "y": 72.93923950195313,
+                "z": 1.1024750471115113
+            },
+            "colliderSize": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+            },
+            "horizontalDistance": 1.2556465864181519,
+            "active": false
+        },
+        {
+            "name": "Interrupteur",
+            "type": "RepairInputButton",
+            "position": {
+                "x": -0.7537745237350464,
+                "y": 72.86859130859375,
+                "z": 0.5487135648727417
+            },
+            "colliderSize": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+            },
+            "horizontalDistance": 1.0076476335525513,
+            "active": false
+        },
+        {
+            "name": "Control_Interrupteur_01",
+            "type": "RepairInputButton",
+            "position": {
+                "x": 0.3613523542881012,
+                "y": 0.9171068668365479,
+                "z": 0.5715475678443909
+            },
+            "colliderSize": {
+                "x": 0.09672850370407105,
+                "y": 0.07481074333190918,
+                "z": 0.10621023178100586
+            },
+            "horizontalDistance": 0.7802650928497315,
+            "active": true
+        },
+        {
+            "name": "NextPage",
+            "type": "RepairNotebookTab",
+            "position": {
+                "x": -0.47463345527648928,
+                "y": 0.8920921683311462,
+                "z": 0.12714827060699464
+            },
+            "colliderSize": {
+                "x": 0.05623745918273926,
+                "y": 0.025838136672973634,
+                "z": 0.05727189779281616
+            },
+            "horizontalDistance": 0.5351253747940064,
+            "active": true
+        },
+        {
+            "name": "GrabbableFuse_2",
+            "type": "RepairFuse",
+            "position": {
+                "x": 0.636069118976593,
+                "y": 0.8496872782707214,
+                "z": 0.19121134281158448
+            },
+            "colliderSize": {
+                "x": 0.07863807678222656,
+                "y": 0.050191521644592288,
+                "z": 0.0559411346912384
+            },
+            "horizontalDistance": 0.7081217765808106,
+            "active": true
+        },
+        {
+            "name": "Vanne",
+            "type": "RepairValve",
+            "position": {
+                "x": 0.9828686118125916,
+                "y": 72.97398376464844,
+                "z": 0.15028882026672364
+            },
+            "colliderSize": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+            },
+            "horizontalDistance": 1.0193560123443604,
+            "active": false
+        },
+        {
+            "name": "Control_Bouton_Lumineux_01",
+            "type": "RepairInputButton",
+            "position": {
+                "x": -0.2293340563774109,
+                "y": 0.8751725554466248,
+                "z": 0.6167739033699036
+            },
+            "colliderSize": {
+                "x": 0.0841674655675888,
+                "y": 0.03377413749694824,
+                "z": 0.08633863925933838
+            },
+            "horizontalDistance": 0.7716410160064697,
+            "active": true
+        },
+        {
+            "name": "EmergencyKey_1",
+            "type": "RepairAuxButton",
+            "position": {
+                "x": -0.5357840061187744,
+                "y": 0.9280166029930115,
+                "z": 0.2848859429359436
+            },
+            "colliderSize": {
+                "x": 0.05135345458984375,
+                "y": 0.04222846031188965,
+                "z": 0.0530773401260376
+            },
+            "horizontalDistance": 0.6715632081031799,
+            "active": true
+        },
+        {
+            "name": "SpareFuse_2",
+            "type": "RepairFuse",
+            "position": {
+                "x": 0.2748996317386627,
+                "y": 72.89611053466797,
+                "z": 0.8327542543411255
+            },
+            "colliderSize": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+            },
+            "horizontalDistance": 0.9916201233863831,
+            "active": false
+        },
+        {
+            "name": "SocketMouseAndPokeTarget",
+            "type": "RepairInputButton",
+            "position": {
+                "x": 0.8253160715103149,
+                "y": 1.170147180557251,
+                "z": 0.058102600276470187
+            },
+            "colliderSize": {
+                "x": 0.02305924892425537,
+                "y": 0.07043218612670899,
+                "z": 0.042069125920534137
+            },
+            "horizontalDistance": 0.8443146347999573,
+            "active": true
+        },
+        {
+            "name": "Button_InjectWater",
+            "type": "PlantPushButton",
+            "position": {
+                "x": 0.3744843304157257,
+                "y": 72.92552947998047,
+                "z": 0.8953130841255188
+            },
+            "colliderSize": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+            },
+            "horizontalDistance": 1.0821733474731446,
+            "active": false
+        },
+        {
+            "name": "SpareFuse_3",
+            "type": "RepairFuse",
+            "position": {
+                "x": 0.3714922368526459,
+                "y": 72.89611053466797,
+                "z": 0.8068723082542419
+            },
+            "colliderSize": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+            },
+            "horizontalDistance": 0.9985483288764954,
+            "active": false
+        },
+        {
+            "name": "Control_Interrupteur_02",
+            "type": "RepairInputButton",
+            "position": {
+                "x": 0.27913329005241396,
+                "y": 0.9163850545883179,
+                "z": 0.608153760433197
+            },
+            "colliderSize": {
+                "x": 0.09672850370407105,
+                "y": 0.07481074333190918,
+                "z": 0.10621023178100586
+            },
+            "horizontalDistance": 0.779822587966919,
+            "active": true
+        },
+        {
+            "name": "Button_BeginShift",
+            "type": "PlantPushButton",
+            "position": {
+                "x": -0.7646971940994263,
+                "y": 72.90898895263672,
+                "z": 0.5808494687080383
+            },
+            "colliderSize": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+            },
+            "horizontalDistance": 1.0372809171676636,
+            "active": false
+        },
+        {
+            "name": "Interrupteur",
+            "type": "RepairInputButton",
+            "position": {
+                "x": -0.651244044303894,
+                "y": 72.86859130859375,
+                "z": 0.651244044303894
+            },
+            "colliderSize": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+            },
+            "horizontalDistance": 1.0094237327575684,
+            "active": false
+        },
+        {
+            "name": "Control_Bouton_Lumineux_02",
+            "type": "RepairAuxButton",
+            "position": {
+                "x": -0.33804595470428469,
+                "y": 0.8753580451011658,
+                "z": 0.5683723092079163
+            },
+            "colliderSize": {
+                "x": 0.08416748046875,
+                "y": 0.03377413749694824,
+                "z": 0.08633863925933838
+            },
+            "horizontalDistance": 0.7668973207473755,
+            "active": true
+        },
+        {
+            "name": "Lever_Turbine",
+            "type": "PlantLever",
+            "position": {
+                "x": 0.6206188201904297,
+                "y": 73.11744689941406,
+                "z": 0.861035168170929
+            },
+            "colliderSize": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+            },
+            "horizontalDistance": 1.1608607769012452,
+            "active": false
+        },
+        {
+            "name": "GrabbableFuse_1",
+            "type": "RepairFuse",
+            "position": {
+                "x": 0.6610185503959656,
+                "y": 0.8496872782707214,
+                "z": 0.07383359968662262
+            },
+            "colliderSize": {
+                "x": 0.07863807678222656,
+                "y": 0.050191521644592288,
+                "z": 0.055941130965948108
+            },
+            "horizontalDistance": 0.6888519525527954,
+            "active": true
+        },
+        {
+            "name": "ReadyButton",
+            "type": "PlantPushButton",
+            "position": {
+                "x": -0.08500000089406967,
+                "y": 0.815748929977417,
+                "z": 0.4584174156188965
+            },
+            "colliderSize": {
+                "x": 0.0640999972820282,
+                "y": 0.035376667976379397,
+                "z": 0.06734764575958252
+            },
+            "horizontalDistance": 0.5846295356750488,
+            "active": true
+        },
+        {
+            "name": "SpareFuse_0",
+            "type": "RepairFuse",
+            "position": {
+                "x": 0.08171448111534119,
+                "y": 72.89611053466797,
+                "z": 0.884518027305603
+            },
+            "colliderSize": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+            },
+            "horizontalDistance": 1.0078362226486207,
+            "active": false
+        },
+        {
+            "name": "Control_Curseur_01",
+            "type": "RepairFlowSlider",
+            "position": {
+                "x": 0.15529267489910127,
+                "y": 0.8768653869628906,
+                "z": 0.5881555676460266
+            },
+            "colliderSize": {
+                "x": 0.0779288038611412,
+                "y": 0.05009496212005615,
+                "z": 0.0713883638381958
+            },
+            "horizontalDistance": 0.7249828577041626,
+            "active": true
+        },
+        {
+            "name": "TutorialButton",
+            "type": "PlantPushButton",
+            "position": {
+                "x": 0.08500000089406967,
+                "y": 0.815748929977417,
+                "z": 0.4584174156188965
+            },
+            "colliderSize": {
+                "x": 0.0640999972820282,
+                "y": 0.035376667976379397,
+                "z": 0.06734764575958252
+            },
+            "horizontalDistance": 0.5846295356750488,
+            "active": true
+        },
+        {
+            "name": "Control_Interrupteur_03",
+            "type": "RepairInputButton",
+            "position": {
+                "x": 0.19691422581672669,
+                "y": 0.917380154132843,
+                "z": 0.6447601318359375
+            },
+            "colliderSize": {
+                "x": 0.09672850370407105,
+                "y": 0.07481074333190918,
+                "z": 0.10621023178100586
+            },
+            "horizontalDistance": 0.7897045612335205,
+            "active": true
+        },
+        {
+            "name": "Control_Cadran_02",
+            "type": "RepairInputButton",
+            "position": {
+                "x": 0.7518901824951172,
+                "y": 0.983745276927948,
+                "z": 0.20210397243499757
+            },
+            "colliderSize": {
+                "x": 0.07739877700805664,
+                "y": 0.10507547855377197,
+                "z": 0.10473071038722992
+            },
+            "horizontalDistance": 0.817979097366333,
+            "active": true
+        },
+        {
+            "name": "SpareFuse_1",
+            "type": "RepairFuse",
+            "position": {
+                "x": 0.17830705642700196,
+                "y": 72.89611053466797,
+                "z": 0.8586361408233643
+            },
+            "colliderSize": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+            },
+            "horizontalDistance": 0.9947472810745239,
+            "active": false
+        },
+        {
+            "name": "Bouton_Lumineux",
+            "type": "PlantPushButton",
+            "position": {
+                "x": -0.35173410177230837,
+                "y": 72.86685180664063,
+                "z": 0.8490450382232666
+            },
+            "colliderSize": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+            },
+            "horizontalDistance": 1.03090500831604,
+            "active": false
+        },
+        {
+            "name": "Interrupteur",
+            "type": "RepairInputButton",
+            "position": {
+                "x": -0.5487135648727417,
+                "y": 72.86859130859375,
+                "z": 0.7537745237350464
+            },
+            "colliderSize": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+            },
+            "horizontalDistance": 1.0317792892456055,
+            "active": false
+        },
+        {
+            "name": "Bouton_Lumineux",
+            "type": "RepairInputButton",
+            "position": {
+                "x": 0.7993067502975464,
+                "y": 72.87553405761719,
+                "z": 0.5588904619216919
+            },
+            "colliderSize": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+            },
+            "horizontalDistance": 1.0487056970596314,
+            "active": false
+        },
+        {
+            "name": "PhysicalPowerLever",
+            "type": "PlantLever",
+            "position": {
+                "x": 0.0,
+                "y": 1.1872498989105225,
+                "z": 0.468805193901062
+            },
+            "colliderSize": {
+                "x": 0.09840000420808792,
+                "y": 0.11665773391723633,
+                "z": 0.11665773391723633
+            },
+            "horizontalDistance": 0.5888051986694336,
+            "active": true
+        },
+        {
+            "name": "LeverPivot",
+            "type": "PlantLever",
+            "position": {
+                "x": -0.9829239845275879,
+                "y": 72.87582397460938,
+                "z": 0.15984608232975007
+            },
+            "colliderSize": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+            },
+            "horizontalDistance": 1.0219850540161133,
+            "active": false
+        },
+        {
+            "name": "Control_Vanne_01",
+            "type": "RepairValve",
+            "position": {
+                "x": -0.7731316685676575,
+                "y": 1.2685552835464478,
+                "z": 0.13920170068740846
+            },
+            "colliderSize": {
+                "x": 0.08419764041900635,
+                "y": 0.12769079208374024,
+                "z": 0.120755136013031
+            },
+            "horizontalDistance": 0.8154250979423523,
+            "active": true
+        },
+        {
+            "name": "Button_Scram",
+            "type": "PlantPushButton",
+            "position": {
+                "x": 0.9289595484733582,
+                "y": 72.92552947998047,
+                "z": 0.24891400337219239
+            },
+            "colliderSize": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+            },
+            "horizontalDistance": 0.9995315670967102,
+            "active": false
+        },
+        {
+            "name": "Button_StartDiesel",
+            "type": "PlantPushButton",
+            "position": {
+                "x": -0.588121771812439,
+                "y": 72.92552947998047,
+                "z": 0.7719695568084717
+            },
+            "colliderSize": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+            },
+            "horizontalDistance": 1.0684086084365845,
+            "active": false
+        },
+        {
+            "name": "Bouton_Lumineux",
+            "type": "PlantPushButton",
+            "position": {
+                "x": -0.11991189420223236,
+                "y": 72.86685180664063,
+                "z": 0.9111616015434265
+            },
+            "colliderSize": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+            },
+            "horizontalDistance": 1.0381102561950684,
+            "active": false
+        },
+        {
+            "name": "Button_Repair",
+            "type": "PlantPushButton",
+            "position": {
+                "x": 0.12334361672401428,
+                "y": 72.92552947998047,
+                "z": 0.9626060128211975
+            },
+            "colliderSize": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+            },
+            "horizontalDistance": 1.0896097421646119,
+            "active": false
+        },
+        {
+            "name": "DirectionPhoneReceiver",
+            "type": "RepairPhoneReceiver",
+            "position": {
+                "x": 0.5314949750900269,
+                "y": 0.9537323713302612,
+                "z": 0.4240371584892273
+            },
+            "colliderSize": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+            },
+            "horizontalDistance": 0.7605677843093872,
+            "active": false
+        },
+        {
+            "name": "GrabbableFuse_0",
+            "type": "RepairFuse",
+            "position": {
+                "x": 0.6734932065010071,
+                "y": 0.8496872782707214,
+                "z": 0.01514473557472229
+            },
+            "colliderSize": {
+                "x": 0.07863807678222656,
+                "y": 0.050191521644592288,
+                "z": 0.055941127240657809
+            },
+            "horizontalDistance": 0.6869186162948608,
+            "active": true
+        },
+        {
+            "name": "PreviousPage",
+            "type": "RepairNotebookTab",
+            "position": {
+                "x": -0.5361498594284058,
+                "y": 0.8983312249183655,
+                "z": -0.026906326413154603
+            },
+            "colliderSize": {
+                "x": 0.05623745918273926,
+                "y": 0.025838136672973634,
+                "z": 0.05727190524339676
+            },
+            "horizontalDistance": 0.544171929359436,
+            "active": true
+        },
+        {
+            "name": "Bouton_Lumineux",
+            "type": "RepairInputButton",
+            "position": {
+                "x": 0.5588904619216919,
+                "y": 72.87553405761719,
+                "z": 0.7993067502975464
+            },
+            "colliderSize": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+            },
+            "horizontalDistance": 1.0758640766143799,
+            "active": false
+        },
+        {
+            "name": "Control_Cadran_01",
+            "type": "RepairInputButton",
+            "position": {
+                "x": 0.8118902444839478,
+                "y": 0.983745276927948,
+                "z": 0.09818095713853836
+            },
+            "colliderSize": {
+                "x": 0.07739877700805664,
+                "y": 0.10507547855377197,
+                "z": 0.10473071038722992
+            },
+            "horizontalDistance": 0.8406953811645508,
+            "active": true
+        },
+        {
+            "name": "EmergencyKey_0",
+            "type": "RepairAuxButton",
+            "position": {
+                "x": -0.44097211956977847,
+                "y": 0.9280166029930115,
+                "z": 0.40623965859413149
+            },
+            "colliderSize": {
+                "x": 0.051353514194488528,
+                "y": 0.04222846031188965,
+                "z": 0.05307728052139282
+            },
+            "horizontalDistance": 0.6865745186805725,
+            "active": true
+        },
+        {
+            "name": "Radio_Urgence",
+            "type": "RadioPlayer",
+            "position": {
+                "x": 0.5143519639968872,
+                "y": 0.8321309089660645,
+                "z": 0.4023909568786621
+            },
+            "colliderSize": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+            },
+            "horizontalDistance": 0.7331100106239319,
+            "active": true
+        },
+        {
+            "name": "Bouton_Lumineux",
+            "type": "RepairInputButton",
+            "position": {
+                "x": 0.6790986061096191,
+                "y": 72.87553405761719,
+                "z": 0.6790986061096191
+            },
+            "colliderSize": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+            },
+            "horizontalDistance": 1.0486817359924317,
+            "active": false
+        },
+        {
+            "name": "Lever_Cooling",
+            "type": "PlantLever",
+            "position": {
+                "x": -0.4190511107444763,
+                "y": 73.1285629272461,
+                "z": 0.907090425491333
+            },
+            "colliderSize": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+            },
+            "horizontalDistance": 1.1092873811721802,
+            "active": false
+        },
+        {
+            "name": "GrabbableFuse_3",
+            "type": "RepairFuse",
+            "position": {
+                "x": 0.6485438346862793,
+                "y": 0.8496872782707214,
+                "z": 0.13252246379852296
+            },
+            "colliderSize": {
+                "x": 0.07863807678222656,
+                "y": 0.050191521644592288,
+                "z": 0.0559411346912384
+            },
+            "horizontalDistance": 0.6959717869758606,
+            "active": true
+        }
+    ]
+}

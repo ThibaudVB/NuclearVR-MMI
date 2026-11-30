@@ -1,0 +1,14 @@
+Unity 6000.4.0f1 — vérifications dans une copie isolée du projet.
+
+ATMOSPHERE_INSTALL_PASS: 4 cosmetic vibrations, 5 bounded steam systems, 2 imported beacons, localized audio; Quest profile ready, XR origin and controls preserved.
+ATMOSPHERE_SCENE_PASS: 4053 original transforms preserved, 3 existing audio anchors localized, no removed objects or missing scripts, no colliders on vibrating geometry; source rig and interaction transforms preserved.
+ATMOSPHERE_QA_PASS: 4 submillimetre visual motions, 5 systems capped at 122 particles, localized loop sources, 2 shadowless imported beacons, no new colliders, cosmetic overload/recovery hysteresis, shared profile immutability, distant culling, finale cooperation, disable/reenable cleanup and profile restoration. Synthetic timing inputs test policy only, not Quest FPS.
+
+Contrôles complémentaires :
+- Branche Android de la demande 80 Hz compilée contre les API Meta OpenXR installées ; ceci ne constitue pas un build Android complet.
+- Émission des lentilles validée après réouverture et après rendu URP.
+- Les grandes durées d’image sont conservées dans le calcul des FPS ; vérification avec données synthétiques.
+- Profil URP partagé conservé, copie de session restaurée à la désactivation.
+- Scène livrée identique à celle vérifiée ; sauvegarde de la version précédente conservée.
+
+Limites : aucun casque connecté, aucune mesure FPS Quest 3 ; les temps synthétiques testent uniquement la politique d’adaptation. Avertissement de sous-système de mains absent attendu en Desktop. Exception Unity Editor QuickSearch antérieure à cette étape présente dans les journaux ; aucune exception des nouveaux composants en jeu.

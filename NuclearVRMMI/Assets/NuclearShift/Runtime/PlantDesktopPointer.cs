@@ -10,12 +10,21 @@ namespace NuclearShift
         PlantLever dragging;
         RepairValve turning;
         RepairFlowSlider sliding;
+        PlantVisualFeedback visualHover;
+        PlantMenuControl menuHover;
         float initialY, initialValue; Transform movingMonitor; Plane monitorPlane; Vector3 monitorOffset;
+        void OnDisable(){if(visualHover!=null)visualHover.SetDesktopInteraction(false,false);visualHover=null;if(menuHover!=null)menuHover.SetDesktopHover(false);menuHover=null;}
         void Update()
         {
             // Keep the PC fallback usable in the Unity Game view even with Quest Link connected.
             if ((XRSettings.isDeviceActive && !Application.isEditor) || playerCamera == null || Mouse.current == null) return;
             var mouse = Mouse.current;
+            var menuTarget=PlantMenuControl.FromRay(playerCamera.ScreenPointToRay(mouse.position.ReadValue()));
+            if(menuTarget!=menuHover){if(menuHover!=null)menuHover.SetDesktopHover(false);menuHover=menuTarget;}
+            if(menuHover!=null)menuHover.SetDesktopHover(true);
+            if(PlantMenuController.Current!=null&&PlantMenuController.Current.Visible){dragging=null;turning=null;sliding=null;movingMonitor=null;if(visualHover!=null)visualHover.SetDesktopInteraction(false,false);visualHover=null;}
+            if(mouse.leftButton.wasPressedThisFrame&&menuTarget!=null){menuTarget.Press();return;}
+            if(PlantMenuController.Current!=null&&PlantMenuController.Current.Visible)return;
             if (mouse.leftButton.wasPressedThisFrame)
             {
                 Ray ray = playerCamera.ScreenPointToRay(mouse.position.ReadValue());
@@ -45,6 +54,12 @@ namespace NuclearShift
             if(turning!=null&&mouse.leftButton.isPressed)turning.SetValue(initialValue+(mouse.position.ReadValue().y-initialY)/300f);
             if(sliding!=null&&mouse.leftButton.isPressed)sliding.SetValue(initialValue+(mouse.position.ReadValue().y-initialY)/220f);
             if (mouse.leftButton.wasReleasedThisFrame) {dragging = null;turning=null;sliding=null;movingMonitor=null;}
+            Transform visualTarget=null;
+            if(mouse.leftButton.isPressed){if(dragging!=null)visualTarget=dragging.transform;else if(turning!=null)visualTarget=turning.transform;else if(sliding!=null)visualTarget=sliding.transform;else if(movingMonitor!=null)visualTarget=movingMonitor;}
+            if(visualTarget==null&&Physics.Raycast(playerCamera.ScreenPointToRay(mouse.position.ReadValue()),out var visualHit,12))visualTarget=visualHit.collider.transform;
+            var next=PlantVisualFeedback.Resolve(visualTarget);
+            if(visualHover!=next&&visualHover!=null)visualHover.SetDesktopInteraction(false,false);
+            visualHover=next;if(visualHover!=null)visualHover.SetDesktopInteraction(true,mouse.leftButton.isPressed);
         }
     }
 }

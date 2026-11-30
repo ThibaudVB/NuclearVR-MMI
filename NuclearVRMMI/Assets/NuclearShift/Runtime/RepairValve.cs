@@ -17,18 +17,25 @@ namespace NuclearShift
         public Vector3 gripCenter;
         public float degreesPerRange=240f;
         XRKnob m_Knob;
+        PlantControlDetents audioDetents;
+        PlantMechanicalFeel mechanical;
+        bool syncing;
         public XRKnob Knob=>m_Knob!=null?m_Knob:m_Knob=GetComponent<XRKnob>();
         public List<Collider> colliders=>Knob.colliders;
         public float Value=>game==null?.15f:game.Round.ValveValue;
 
         /// <summary>Applique au XRKnob la roue et la plage d'angle de cette vanne.</summary>
         public void Configure(){var k=Knob;if(k==null)return;k.handle=wheel;k.clampedMotion=true;k.maxAngle=0;k.minAngle=-degreesPerRange;k.positionTrackedRadius=.05f;}
-        void Awake(){Configure();}
+        void Awake(){mechanical=GetComponent<PlantMechanicalFeel>();Configure();}
         void OnEnable(){if(Knob!=null)Knob.onValueChange.AddListener(OnKnobChanged);}
         void OnDisable(){if(m_Knob!=null)m_Knob.onValueChange.RemoveListener(OnKnobChanged);}
         // Seule la main fait tourner la vanne ; quand le knob est relâché c'est le jeu qui fait foi.
-        void OnKnobChanged(float knobValue){if(Knob.isSelected)SetValue(1-knobValue);}
-        public void SetValue(float value){if(game!=null)game.Round.SetValve(value);}
+        void OnKnobChanged(float knobValue)
+        {
+            if(syncing||!Knob.isSelected)return;SetValue(1-knobValue);
+            if(mechanical!=null&&Mathf.Abs(Knob.value-(1-Value))>.00001f){syncing=true;Knob.value=1-Value;syncing=false;}
+        }
+        public void SetValue(float value){float before=Value;if(mechanical!=null)value=mechanical.FilterInput(value);if(game!=null)game.Round.SetValve(value);if(mechanical!=null)mechanical.Observe(Value);else audioDetents.Tick(transform,before,Value);}
         void Update(){if(!Knob.isSelected&&!Mathf.Approximately(Knob.value,1-Value))Knob.value=1-Value;}
     }
 }

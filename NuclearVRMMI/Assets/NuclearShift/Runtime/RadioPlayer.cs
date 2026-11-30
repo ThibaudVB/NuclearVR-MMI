@@ -33,6 +33,13 @@ namespace NuclearShift
 
         public int Track => index;
         public bool Muted => muted;
+        public float Volume => source!=null?source.volume:GetComponent<AudioSource>().volume;
+        public void SetVolume(float value)
+        {
+            if(float.IsNaN(value)||float.IsInfinity(value))return;
+            if(source==null)source=GetComponent<AudioSource>();
+            source.volume=Mathf.Clamp01(value);
+        }
 
         void Awake()
         {
@@ -74,6 +81,8 @@ namespace NuclearShift
             if (Count == 0 || Time.unscaledTime - lastPress < .3f) return false;
             lastPress = Time.unscaledTime;
             Animate(button);
+            PlantVisualFeedback.Report(button!=null?button:transform,PlantFeedbackResult.Accepted);
+            PlantFeedbackAudio.Play(PlantFeedbackAudio.Cue.Radio,button!=null?button:transform,.8f);
             return true;
         }
 
@@ -98,6 +107,8 @@ namespace NuclearShift
         void Animate(Transform button)
         {
             if (button == null) return;
+            var stroke=button.GetComponent<PlantButtonStroke>();
+            if(stroke!=null){stroke.Pulse();return;}
             Release();
             pressed = button;
             pressedRest = button.localPosition;

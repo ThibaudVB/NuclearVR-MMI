@@ -13,16 +13,19 @@ namespace NuclearShift
         public Transform handle;
         public TMP_Text readout;
         IXRSelectInteractor hand;
-        float grabOffset;
+        float previousHandAngle, drivenAngle;
+        PlantControlDetents audioDetents;
+        PlantMechanicalFeel mechanical;
         public float Value => game == null ? 0 : game.repairs != null && game.repairs.enabled ? game.repairs.Round.LeverValue : (float)(control == PlantControl.Power ? game.Simulation.PowerSetpoint : control == PlantControl.Cooling ? game.Simulation.CoolingSetpoint : game.Simulation.TurbineSetpoint);
-        protected override void OnEnable() { base.OnEnable(); if (game != null) game.StateChanged += Refresh; Refresh(); }
+        protected override void OnEnable() { base.OnEnable(); mechanical=GetComponent<PlantMechanicalFeel>(); if (game != null) game.StateChanged += Refresh; Refresh(); }
         protected override void OnDisable() { if (game != null) game.StateChanged -= Refresh; hand = null; base.OnDisable(); }
         void Start() { Refresh(); }
         protected override void OnSelectEntered(SelectEnterEventArgs args)
         {
             base.OnSelectEntered(args);
             hand = args.interactorObject;
-            grabOffset = HandAngle() - Mathf.Lerp(-40, 40, Value);
+            previousHandAngle = HandAngle();
+            drivenAngle = Mathf.Lerp(-40, 40, Value);
         }
         protected override void OnSelectExited(SelectExitEventArgs args) { hand = null; base.OnSelectExited(args); }
         float HandAngle()
@@ -34,9 +37,16 @@ namespace NuclearShift
         {
             base.ProcessInteractable(phase);
             if (phase == XRInteractionUpdateOrder.UpdatePhase.Dynamic && hand != null)
-                SetValue(Mathf.InverseLerp(-40, 40, Mathf.DeltaAngle(0, HandAngle() - grabOffset)));
+            {
+                Vector3 p = transform.InverseTransformPoint(hand.GetAttachTransform(this).position);
+                if (new Vector2(p.y,p.z).sqrMagnitude < .0025f) return;
+                float angle = HandAngle();
+                drivenAngle = Mathf.Clamp(drivenAngle + Mathf.DeltaAngle(previousHandAngle, angle), -40, 40);
+                previousHandAngle = angle;
+                SetValue(Mathf.InverseLerp(-40, 40, drivenAngle));
+            }
         }
-        public void SetValue(float value) { if (game != null) game.SetControl(control, Mathf.Clamp01(value)); Refresh(); }
+        public void SetValue(float value) { float before=Value;if(mechanical!=null)value=mechanical.FilterInput(value);if (game != null) game.SetControl(control, Mathf.Clamp01(value)); if(mechanical!=null)mechanical.Observe(Value);else audioDetents.Tick(transform,before,Value);Refresh(); }
         void Refresh()
         {
             if (handle != null) handle.localRotation = Quaternion.Euler(Mathf.Lerp(-40, 40, Value), 0, 0);

@@ -22,23 +22,28 @@ namespace NuclearShift
         public Transform cap;
         public AudioClip clickSound;
         public float travel=.018f;
+        PlantButtonStroke stroke;
         Vector3 rest;
         float releaseAt, lastPress = -10;
-        void Start() { if (cap != null) rest = cap.localPosition; }
+        void Start() { stroke=GetComponent<PlantButtonStroke>(); if (cap != null) rest = cap.localPosition; }
         public void Press()
         {
             if (Time.unscaledTime - lastPress < .3f || game == null) return;
             lastPress = Time.unscaledTime;
             bool accepted = game.Execute(action);
+            PlantVisualFeedback.Report(transform,accepted?PlantFeedbackResult.Accepted:PlantFeedbackResult.Unavailable);
             releaseAt = Time.unscaledTime + .18f;
-            if (cap != null) cap.localPosition = rest - Vector3.up * travel;
-            if (accepted && clickSound != null) AudioSource.PlayClipAtPoint(clickSound, transform.position, .4f);
+            if(stroke!=null)stroke.Pulse();
+            else if (cap != null) cap.localPosition = rest - Vector3.up * travel;
+            if (clickSound != null) PlantFeedbackAudio.Custom(clickSound,transform,.8f);
+            else PlantFeedbackAudio.Play(PlantFeedbackAudio.Cue.Click,transform);
+            if(!accepted)PlantFeedbackAudio.Play(PlantFeedbackAudio.Cue.Reject,transform,.65f);
         }
         void Update()
         {
             bool latched = action == PlantAction.Scram && game != null && game.Simulation.Scrammed;
-            if (cap != null && Time.unscaledTime >= releaseAt && !isSelected)
-                cap.localPosition = rest - (latched ? Vector3.up * travel : Vector3.zero);
+            if(stroke!=null){stroke.SetLatched(latched);return;}
+            if(cap!=null){var target=rest-((latched||isSelected||Time.unscaledTime<releaseAt)?Vector3.up*travel:Vector3.zero);cap.localPosition=Vector3.MoveTowards(cap.localPosition,target,Time.unscaledDeltaTime*Mathf.Max(.04f,travel*12));}
         }
     }
 }

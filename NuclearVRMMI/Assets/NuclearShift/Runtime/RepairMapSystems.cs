@@ -1,4 +1,4 @@
-﻿using TMPro;
+using TMPro;
 using UnityEngine;
 namespace NuclearShift
 {
@@ -23,7 +23,7 @@ namespace NuclearShift
         int lastRound=-1;RepairPhase lastPhase;
         MaterialPropertyBlock block;
         public void SetCooling(float v){Cooling=Mathf.Clamp01(v);}
-        public void Acknowledge(){Acknowledged=true;if(game!=null&&game.alarm!=null)game.alarm.Stop();}
+        public void Acknowledge(){if(!Acknowledged)PlantFeedbackAudio.Play(PlantFeedbackAudio.Cue.Confirm,transform,.6f);Acknowledged=true;if(game!=null&&game.alarm!=null)game.alarm.Stop();}
         public void AnswerPhone(){if(phoneRing!=null)phoneRing.Stop();}
         public void TurnKey(int index)
         {if(game==null||index<0||index>1||game.Round.Phase==RepairPhase.Ready||game.Round.Phase==RepairPhase.Complete)return;if(game.Round.ScramUsed){game.Round.EmergencyScram();return;}KeyTurned[index]=!KeyTurned[index];if(KeyTurned[0]&&KeyTurned[1]&&game.Round.EmergencyScram()&&game.shutdown!=null)game.shutdown.Play();Refresh();}

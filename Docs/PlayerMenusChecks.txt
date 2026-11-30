@@ -1,0 +1,37 @@
+Validation des menus — Unity 6000.4.0f1 — 2026-11-29
+
+Environnement : copie native du projet dans /tmp/NuclearAudioQA.76tMW0.
+Préférences QA isolées ; les préférences du joueur ne sont pas modifiées.
+
+PASS : compilation et génération natives Unity de la scène et du mixer.
+PASS : accueil affiché sans démarrage automatique de service.
+PASS : ciblage via TrackedDeviceGraphicRaycaster et événements natifs pointerDown/pointerUp.
+PASS : ciblage souris ; seuil géométrique de poke et sélection XRI.
+PASS : six réglages bornés, profil malformé, valeurs initiales.
+PASS : gains du mixer, conservation des niveaux pilotés par le jeu, isolation de la radio.
+PASS : synchronisation du bouton physique de volume radio et sauvegarde réelle/rechargement.
+PASS : gain, coupure et restauration haptiques via un fournisseur XRI de test.
+PASS : actions existantes Jouer/Tutoriel, retour au poste sans redémarrage, confirmation/annulation Quitter.
+PASS : textes simplifiés et conservation de Time.timeScale.
+PASS : 4075 transforms existants préservés ; aucun objet supprimé ou script manquant.
+PASS : 23 contrôles triggers, 2 raycasters XR UI, 1 EventSystem existant, 4 groupes mixer.
+PASS : 8 objets physiques, 4 contrôles mécaniques et ambiance des étapes précédentes conservés.
+PASS : captures rendues par Unity et inspectées visuellement.
+PASS : compilation des scripts runtime avec branche conditionnelle UNITY_ANDROID, sans UNITY_EDITOR.
+       Cette vérification de syntaxe/API ne constitue pas une build Android/IL2CPP.
+
+Logs : /tmp/nuclear-menu-install-xrui.log
+       /tmp/nuclear-menu-play-xrui.log
+       /tmp/nuclear-menu-scene-final.log
+
+Limites : aucun Quest connecté ; performances à 80 Hz, interaction réelle mains/manettes,
+lisibilité dans le casque, sortie Android et sensations haptiques à confirmer sur l'appareil.
+Le journal Unity contient une exception préexistante de recherche de l'éditeur
+(UnityEditor.Search) ; aucune exception runtime des menus lors du test.
+
+Mise à jour visuelle : bleu acier/blanc cassé, un titre par page, retrait des notes.
+PASS : compilation, rendu Unity inspecté et navigation/sauvegarde rejoués.
+Log : /tmp/nuclear-menu-style-play.log
+
+Interaction directe : le menu utilise désormais le poke à 60 cm, avec une largeur de 81 cm.
+Les anciens tests de rayons restent un historique de l’étape précédente.

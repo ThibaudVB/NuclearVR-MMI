@@ -16,6 +16,7 @@ namespace NuclearShift
         public GameObject sparks,leak,scorch;
         public bool backupProcedure,segmentPowerGauge;
         MaterialPropertyBlock block;
+        PlantSoundscape soundscape;
         public static readonly Color[] FuseColors={new Color(.85f,.08f,.055f),new Color(.05f,.25f,.85f),new Color(.06f,.65f,.2f),new Color(.98f,.74f,.035f)};
         static readonly string[] FuseNames={"ROUGE","BLEU","VERT","JAUNE"};
         int lastRound=-1; RepairPhase lastPhase;
@@ -24,9 +25,9 @@ namespace NuclearShift
         {
             if(action!=PlantAction.BeginShift&&action!=PlantAction.BeginTutorial)return false;
             if(Round.Phase!=RepairPhase.Ready&&Round.Phase!=RepairPhase.Complete&&!(Round.Training&&action==PlantAction.BeginShift))return false;
-            Round.Start(action==PlantAction.BeginTutorial); Refresh(); return true;
+            Round.Start(action==PlantAction.BeginTutorial); PlantFeedbackAudio.Play(PlantFeedbackAudio.Cue.Start,transform); Refresh(); return true;
         }
-        void Awake(){Configure();}
+        void Awake(){soundscape=GetComponent<PlantSoundscape>();Configure();}
         public void Configure(){Round.BackupProcedure=backupProcedure;Round.UsesSegmentGauge=segmentPowerGauge;}
         void Start(){Configure();Refresh();}
         void Update(){Round.Tick(Time.deltaTime);Refresh();}
@@ -72,7 +73,14 @@ namespace NuclearShift
             if(leak!=null)leak.SetActive(running&&Round.Task==RepairTask.Valve);
             if(scorch!=null)scorch.SetActive(Round.Core>.6f||Round.Meltdown);
             if(pump!=null){pump.volume=running?Mathf.Lerp(.06f,.16f,Round.Core):.02f;pump.pitch=running?Mathf.Lerp(1,1.25f,Round.Core):1;}
-            if(lastPhase!=Round.Phase){if(alarm!=null&&Round.Phase==RepairPhase.Briefing&&Round.Task==RepairTask.Fuse)alarm.Play();lastPhase=Round.Phase;}
+            if(lastPhase!=Round.Phase){
+                if(soundscape==null||!soundscape.isActiveAndEnabled)
+                {
+                    if(Round.Phase==RepairPhase.Success)PlantFeedbackAudio.Play(PlantFeedbackAudio.Cue.Confirm,transform);
+                    if(Round.Phase==RepairPhase.Failed)PlantFeedbackAudio.Play(PlantFeedbackAudio.Cue.Failure,transform,.8f);
+                    if(Round.Phase==RepairPhase.Briefing&&!Round.Training&&(Round.Task!=RepairTask.Fuse||alarm==null||alarm.clip==null))PlantFeedbackAudio.Play(PlantFeedbackAudio.Cue.Fault,transform,.65f);
+                }
+                if(Round.Phase==RepairPhase.Complete&&Round.Won&&!Round.Meltdown)PlantFeedbackAudio.Play(PlantFeedbackAudio.Cue.Complete,transform);if(alarm!=null&&Round.Phase==RepairPhase.Briefing&&Round.Task==RepairTask.Fuse)alarm.Play();lastPhase=Round.Phase;}
         }
         void Tint(Renderer r,Color color){if(r==null)return;if(block==null)block=new MaterialPropertyBlock();r.GetPropertyBlock(block);block.SetColor("_BaseColor",color);block.SetColor("_EmissionColor",color*.45f);r.SetPropertyBlock(block);}
     }
