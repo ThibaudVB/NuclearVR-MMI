@@ -75,8 +75,7 @@ namespace NuclearShift
         JournalState lastReference;                 // réglage précédent : le suivant sera différent
         readonly System.Random referenceRandom = new System.Random();
 
-        // Pour ne mettre à jour un texte ou un fusible que quand quelque chose a changé.
-        int shownSecond = -1, shownCore = -1, shownState = -1;
+        // Pour ne replacer les fusibles que quand quelque chose a changé.
         int lastFaultCount = -1, lastRoundIndex = -1;
         readonly int[] shownGauges = { -1, -1, -1 };
 
@@ -91,7 +90,7 @@ namespace NuclearShift
             HideTutorialButton();
             SetupControls();
             SetupFuseBox();
-            MoveStatusTextUnderReadyPanel();
+            HideOldStatusText();
 
             if (Tablet != null && FindAnyObjectByType<ShiftClockBoard>() == null)
                 ShiftClockBoard.Create(this, clock != null ? clock.font : TMP_Settings.defaultFontAsset);
@@ -114,11 +113,27 @@ namespace NuclearShift
             if (oldMonitor != null && !clockLivesThere) oldMonitor.gameObject.SetActive(false);
         }
 
-        // Le tutoriel est retiré du jeu : on cache son bouton sur le pupitre (le bouton PRÊT reste).
+        // Le tutoriel est retiré du jeu : on cache son bouton et son texte sur le pupitre,
+        // et le bouton PRÊT (avec son texte) se met au milieu de la plaque.
         void HideTutorialButton()
         {
             foreach (var button in GetComponentsInChildren<PlantPushButton>(true))
                 if (button.action == PlantAction.BeginTutorial) button.gameObject.SetActive(false);
+
+            var plate = transform.Find("IntegratedReadyAndTutorialPanel");
+            if (plate == null) return;
+            var tutorialLabel = plate.Find("StartLabel_1");
+            if (tutorialLabel != null) tutorialLabel.gameObject.SetActive(false);
+            CenterOnPlate(plate.Find("ReadyButton"));
+            CenterOnPlate(plate.Find("StartLabel_0")); // le texte « PRÊT »
+        }
+
+        static void CenterOnPlate(Transform part)
+        {
+            if (part == null) return;
+            var position = part.localPosition;
+            position.x = 0;
+            part.localPosition = position;
         }
 
         void SetupControls()
@@ -158,20 +173,13 @@ namespace NuclearShift
             if (oldSocket != null) oldSocket.gameObject.SetActive(false);
         }
 
-        // Le petit texte d'état passe sous le panneau PRÊT / TUTORIEL.
-        void MoveStatusTextUnderReadyPanel()
+        // L'ancien petit texte d'état (« 05:00 • 3 CHANCES ») n'est plus affiché :
+        // la grande horloge et la tablette donnent déjà l'heure et le round.
+        // (On garde l'objet : sa police sert encore à d'autres textes.)
+        void HideOldStatusText()
         {
-            var readyPanel = transform.Find("IntegratedReadyAndTutorialPanel");
-            if (clock == null || readyPanel == null) return;
-
-            var display = (RectTransform)clock.transform.parent;
-            display.SetParent(readyPanel, false);
-            display.SetLocalPositionAndRotation(new Vector3(0, .016f, .088f), Quaternion.Euler(90, 0, 0));
-            display.localScale = Vector3.one * .001f;
-            display.sizeDelta = new Vector2(300, 33);
-            clock.rectTransform.sizeDelta = display.sizeDelta;
-            clock.fontSize = 19;
-            clock.alignment = TextAlignmentOptions.Center;
+            if (clock == null) return;
+            clock.transform.parent.gameObject.SetActive(false);
         }
 
         // ─────────────── Lancer une partie ───────────────
@@ -194,7 +202,6 @@ namespace NuclearShift
             DesktopFuse = -1;
             lastFaultCount = -1;
             lastRoundIndex = -1;
-            shownState = -1;
 
             PlantFeedbackAudio.Play(PlantFeedbackAudio.Cue.Start, transform);
             Refresh();
@@ -232,7 +239,6 @@ namespace NuclearShift
                 UpdateCoreEffects();
             }
             UpdateBeacons();
-            UpdateStatusText();
         }
 
         // Nouvelle panne, réparation ou nouveau round : les fusibles se replacent dans leurs emplacements.
@@ -300,44 +306,6 @@ namespace NuclearShift
                 var beacon = PlantToolBeacon.For(control);
                 if (beacon != null) beacon.SetAlert(Round.Running && Round.HasFault(control));
             }
-        }
-
-        // Petit texte sous le panneau PRÊT : heure de la partie et température du cœur.
-        void UpdateStatusText()
-        {
-            if (clock == null) return;
-
-            int seconds = RepairTablet.WallClockSeconds(Round);
-            int core = RepairTablet.CoreCelsius(Round);
-            int state = StatusState();
-            if (state == 5) core = Mathf.CeilToInt(Round.IntermissionRemaining);
-            state += 10 * Round.JournalRound;
-
-            if (state == shownState && seconds == shownSecond && core == shownCore) return;
-            shownState = state;
-            shownSecond = seconds;
-            shownCore = core;
-
-            int round = Round.JournalRound + 1;
-            switch (state % 10)
-            {
-                case 0: clock.SetText("6:55:00   •   PRÊT ?   •   3 ROUNDS JUSQU'À 7:00"); break;
-                case 1: clock.SetText("ROUND {0}/3   •   {1}:{2:00}:{3:00}   •   CŒUR {4} °C", round, seconds / 3600, seconds / 60 % 60, seconds % 60, core); break;
-                case 2: clock.SetText("TUTORIEL"); break;
-                case 3: clock.SetText("7:00:00   •   QUART TERMINÉ"); break;
-                case 4: clock.SetText("{0}:{1:00}:{2:00}   •   FUSION DU CŒUR", seconds / 3600, seconds / 60 % 60, seconds % 60); break;
-                case 5: clock.SetText("ROUND {0} / 3 DANS {1} s   •   NOUVEAUX RÉGLAGES", round + 1, core); break;
-            }
-        }
-
-        // 0 accueil, 1 en jeu, 2 tutoriel, 3 gagné, 4 explosion, 5 pause entre deux rounds.
-        int StatusState()
-        {
-            if (Round.Phase == RepairPhase.Ready) return 0;
-            if (Round.Phase == RepairPhase.Complete) return Round.Won ? 3 : 4;
-            if (Round.Training) return 2;
-            if (Round.Intermission) return 5;
-            return 1;
         }
 
         // ─────────────── Jeu à la souris (sans casque) ───────────────
