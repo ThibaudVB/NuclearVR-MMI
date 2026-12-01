@@ -155,7 +155,7 @@ namespace NuclearShift
                 case Display.Won:
                     clock.SetText("7:00:00");
                     clock.color = Calm;
-                    info.SetText("QUART TENU  •  LES 3 ROUNDS");
+                    info.SetText("CENTRALE SAUVÉE  •  LES 3 ROUNDS");
                     info.color = Calm;
                     break;
 

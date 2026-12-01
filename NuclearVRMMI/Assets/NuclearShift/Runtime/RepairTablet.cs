@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.XR.Interaction.Toolkit;
@@ -332,7 +332,7 @@ namespace NuclearShift
         void DrawWelcome()
         {
             Chrome();
-            Header("CONSIGNE DE QUART", "NUIT  ·  POSTE 2", "6:55 → 7:00", -1);
+            Header("CONSIGNES", "NUIT  ·  POSTE 2", "6:55 → 7:00", -1);
             var p = painter;
             Label("<i>À lire avant la prise de poste</i>", 26, 158, 15, Pencil, Align.Left, 440);
             string[] items =
@@ -362,7 +362,7 @@ namespace NuclearShift
             var r = Round;
             bool won = r.Won && !r.Meltdown;
             Chrome();
-            Header(won ? "FIN DE QUART" : "RAPPORT D'INCIDENT", won ? "RELÈVE 7:00" : "FUSION DU CŒUR", "ROUND " + (r.JournalRound + 1) + " / " + RepairRound.RoundsPerShift, -1);
+            Header(won ? "FIN DE PARTIE" : "RAPPORT D'INCIDENT", won ? "RELÈVE 7:00" : "FUSION DU CŒUR", "ROUND " + (r.JournalRound + 1) + " / " + RepairRound.RoundsPerShift, -1);
             var p = painter;
             string[] keys = { "Heure", "Round", "Pannes réparées", "Cœur max." };
             string[] values =
@@ -383,8 +383,8 @@ namespace NuclearShift
             var ink = won ? OkInk : Marker;
             float cx = 256, cy = 410;
             TiltedBox(cx, cy, 170, 36, won ? 5 : -7, 5, new Color(ink.r, ink.g, ink.b, .8f), 40);
-            Label("<b>" + (won ? "QUART TENU" : "CENTRALE PERDUE") + "</b>", cx, cy, 36, ink, Align.Center, 330, 1, won ? -5 : 7);
-            Stamp("APPUYER SUR PRÊT", "pour reprendre un quart.", Stamped, -1.5f, 50);
+            Label("<b>" + (won ? "CENTRALE SAUVÉE" : "CENTRALE PERDUE") + "</b>", cx, cy, 36, ink, Align.Center, 330, 1, won ? -5 : 7);
+            Stamp("APPUYER SUR PRÊT", "pour rejouer.", Stamped, -1.5f, 50);
             Footer(false);
             CurrentText = won ? "VICTOIRE" : "EXPLOSION";
         }
