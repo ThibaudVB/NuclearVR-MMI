@@ -1,6 +1,7 @@
 // Paysage de la centrale (Quest) : couleur de sommet, éclairage par sommet (lune + ambiance),
 // émission dans uv.x (fenêtres, lampadaires), clignotement dans uv.y (feux d'obstacle), brouillard.
 // Aucune texture, aucune ombre : un seul matériau pour tout le paysage.
+// Calculs en float (pas en half) : sur Android, le compilateur plante sur les half dans le vertex shader.
 Shader "NuclearShift/Landscape"
 {
     Properties
@@ -32,7 +33,7 @@ Shader "NuclearShift/Landscape"
             {
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
-                half4 color : COLOR;
+                float4 color : COLOR;
                 float2 uv : TEXCOORD0;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
@@ -40,8 +41,8 @@ Shader "NuclearShift/Landscape"
             struct Varyings
             {
                 float4 positionCS : SV_POSITION;
-                half3 color : COLOR;
-                half fog : TEXCOORD0;
+                float3 color : COLOR;
+                float fog : TEXCOORD0;
                 UNITY_VERTEX_OUTPUT_STEREO
             };
 
@@ -53,21 +54,21 @@ Shader "NuclearShift/Landscape"
                 VertexPositionInputs p = GetVertexPositionInputs(input.positionOS.xyz);
                 float3 n = TransformObjectToWorldNormal(input.normalOS);
                 Light light = GetMainLight();
-                half3 lit = SampleSH(n) + light.color * saturate(dot(n, light.direction) * 0.75 + 0.25);
+                float3 lit = SampleSH(n) + light.color * saturate(dot(n, light.direction) * 0.75 + 0.25);
                 // uv.y : 0 = fixe ; ]0,2[ = feu rouge lent (phase) ; >= 2 = flash blanc à double éclat (avion).
-                half blink = 1;
+                float blink = 1;
                 if (input.uv.y >= 2)
                 {
-                    half f = frac(_Time.y * 0.75 + input.uv.y);
+                    float f = frac(_Time.y * 0.75 + input.uv.y);
                     blink = step(f, 0.035) + step(0.11, f) * step(f, 0.145);
                 }
                 else if (input.uv.y > 0)
                 {
-                    half f = frac(_Time.y * 0.55 + input.uv.y);
+                    float f = frac(_Time.y * 0.55 + input.uv.y);
                     blink = step(f, 0.3) * (0.35 + 0.65 * smoothstep(0.0, 0.08, f));
                 }
                 // Un feu clignotant éteint reste sombre (pas d'éclairage ambiant sur la lentille).
-                half litScale = input.uv.y > 0 ? 0.08 : 1;
+                float litScale = input.uv.y > 0 ? 0.08 : 1;
                 o.color = input.color.rgb * (lit * _Brightness * litScale + input.uv.x * blink * (1 - _PlantBlackout));
                 o.positionCS = p.positionCS;
                 o.fog = ComputeFogFactor(p.positionCS.z);
