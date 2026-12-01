@@ -61,61 +61,90 @@ namespace NuclearShift
             {
                 var go = new GameObject("DangerAlarm_" + (i + 1));
                 go.transform.SetParent(transform, false);
-                var a = go.AddComponent<AudioSource>();
-                a.clip = tiers[i].clip; a.loop = true; a.playOnAwake = false;
-                a.spatialBlend = 0; a.volume = 0; a.priority = 40;
-                sources[i] = a;
+                var source = go.AddComponent<AudioSource>();
+                source.clip = tiers[i].clip;
+                source.loop = true;
+                source.playOnAwake = false;
+                source.spatialBlend = 0; // s'entend pareil partout
+                source.volume = 0;
+                source.priority = 40;
+                sources[i] = source;
             }
         }
 
         void Update()
         {
             if (game == null || sources.Length == 0) return;
-            var r = game.Round;
+            var round = game.Round;
             // Pendant la fusion, la séquence finale (PlantDisaster) a ses propres sons : les alarmes se taisent.
-            bool active = !r.Meltdown && r.Running && !r.Training;
-            float level = r.Core;
+            bool active = !round.Meltdown && round.Running && !round.Training;
+            float heat = round.Core;
 
-            current = active ? PickTier(level) : -1;
+            current = active ? PickTier(heat) : -1;
 
-            // Salves : l'alarme joue quelques secondes puis se tait ; les silences raccourcissent avec la chaleur.
-            // Près de 800 °C elle devient continue et monte à plein volume.
-            bool continuous = level >= continuousFrom;
-            float envelope = 0;
+            bool continuous = heat >= continuousFrom;
+            bool sounding = false;
             if (current >= 0)
             {
-                float heat = Mathf.InverseLerp(tiers[0].fromCore, continuousFrom, level);
-                float gap = Mathf.Lerp(gapAtStart, gapAtEnd, heat);
-                burstClock += Time.deltaTime;
-                float cycle = burstLength + gap;
-                if (burstClock >= cycle) burstClock -= cycle;
-                bool on = continuous || burstClock < burstLength;
-                // Nouvelle salve : le son repart du début (attaque nette, pas un milieu de boucle).
-                if (on && !wasOn && sources[current].clip != null) { sources[current].time = 0; if (!sources[current].isPlaying) sources[current].Play(); }
-                wasOn = on;
-                envelope = on ? 1 : 0;
+                sounding = UpdateBursts(heat, continuous);
             }
-            else { burstClock = 0; wasOn = false; }
-            PlantToolBeacon.Duck = Mathf.MoveTowards(PlantToolBeacon.Duck, envelope > 0 ? beaconDuck : 1, Time.deltaTime * 3);
+            else
+            {
+                // Pas d'alarme : la prochaine salve repartira de zéro.
+                burstClock = 0;
+                wasOn = false;
+            }
+
+            // Pendant une salve, les bips des gyrophares baissent.
+            float duckTarget = sounding ? beaconDuck : 1;
+            PlantToolBeacon.Duck = Mathf.MoveTowards(PlantToolBeacon.Duck, duckTarget, Time.deltaTime * 3);
 
             for (int i = 0; i < sources.Length; i++)
             {
                 float target = 0;
-                if (i == current)
-                {
-                    float next = i + 1 < tiers.Length ? tiers[i + 1].fromCore : 1;
-                    float k = Mathf.InverseLerp(tiers[i].fromCore, next, level);
-                    float volume = Mathf.Lerp(tiers[i].startVolume, tiers[i].endVolume, k);
-                    float scale = continuous ? Mathf.Lerp(loudness, 1, Mathf.InverseLerp(continuousFrom, 1, level)) : loudness;
-                    target = masterVolume * volume * scale * envelope;
-                }
-                var s = sources[i];
+                if (i == current && sounding) target = TierVolume(i, heat, continuous);
+
+                var source = sources[i];
                 // Coupure plus rapide en fin de salve qu'à l'attaque, pour bien marquer le silence.
-                float speed = target < s.volume && i == current ? 2.5f : fadeSpeed;
-                s.volume = Mathf.MoveTowards(s.volume, target, Time.deltaTime * speed);
-                if (s.volume > 0 && !s.isPlaying && s.clip != null) s.Play();
-                else if (s.volume <= 0 && s.isPlaying && (i != current || envelope == 0)) s.Stop();
+                float speed = target < source.volume && i == current ? 2.5f : fadeSpeed;
+                source.volume = Mathf.MoveTowards(source.volume, target, Time.deltaTime * speed);
+
+                if (source.volume > 0 && !source.isPlaying && source.clip != null) source.Play();
+                else if (source.volume <= 0 && source.isPlaying && (i != current || !sounding)) source.Stop();
             }
+        }
+
+        // Salves : l'alarme joue quelques secondes puis se tait ; les silences raccourcissent avec la chaleur.
+        // Près de 800 °C (continuous) elle ne s'arrête plus. Renvoie vrai si l'alarme sonne en ce moment.
+        bool UpdateBursts(float heat, bool continuous)
+        {
+            float progress = Mathf.InverseLerp(tiers[0].fromCore, continuousFrom, heat);
+            float gap = Mathf.Lerp(gapAtStart, gapAtEnd, progress);
+            float cycle = burstLength + gap;
+            burstClock += Time.deltaTime;
+            if (burstClock >= cycle) burstClock -= cycle;
+
+            bool on = continuous || burstClock < burstLength;
+            // Nouvelle salve : le son repart du début (attaque nette, pas un milieu de boucle).
+            var source = sources[current];
+            if (on && !wasOn && source.clip != null)
+            {
+                source.time = 0;
+                if (!source.isPlaying) source.Play();
+            }
+            wasOn = on;
+            return on;
+        }
+
+        // Volume du palier : monte doucement jusqu'au palier suivant, et au-delà de « continuous » jusqu'au plein volume.
+        float TierVolume(int i, float heat, bool continuous)
+        {
+            float nextTier = i + 1 < tiers.Length ? tiers[i + 1].fromCore : 1;
+            float progress = Mathf.InverseLerp(tiers[i].fromCore, nextTier, heat);
+            float volume = Mathf.Lerp(tiers[i].startVolume, tiers[i].endVolume, progress);
+            float scale = loudness;
+            if (continuous) scale = Mathf.Lerp(loudness, 1, Mathf.InverseLerp(continuousFrom, 1, heat));
+            return masterVolume * volume * scale;
         }
 
         void OnDisable() => PlantToolBeacon.Duck = 1;

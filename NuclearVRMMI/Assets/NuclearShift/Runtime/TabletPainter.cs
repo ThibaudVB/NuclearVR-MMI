@@ -4,8 +4,12 @@ using UnityEngine;
 namespace NuclearShift
 {
     /// <summary>
-    /// Petit moteur de dessin 2D (formes anti-aliasées par distance signée) pour l'écran de la tablette.
+    /// PETIT LOGICIEL DE DESSIN pour l'écran de la tablette (traits, cercles, rectangles...).
     /// Coordonnées en pixels, origine en haut à gauche, angles en degrés dans le sens horaire depuis « midi ».
+    ///
+    /// Le principe, pour chaque forme : on donne une fonction « distance » qui dit, pour un pixel,
+    /// à quelle distance il est du bord de la forme (négatif = dedans, positif = dehors).
+    /// Shape() colorie alors chaque pixel, avec un demi-pixel de flou sur le bord : les traits sont lisses.
     /// </summary>
     internal sealed class TabletPainter
     {
@@ -23,23 +27,7 @@ namespace NuclearShift
             Pixels = new Color32[W * H];
         }
 
-        public void Clear(Color c)
-        {
-            Color32 c32 = c;
-            for (int i = 0; i < Pixels.Length; i++) Pixels[i] = c32;
-        }
-
-        /// <summary>Remplit le dégradé vertical de <paramref name="top"/> à <paramref name="bottom"/>.</summary>
-        public void Gradient(Color top, Color bottom)
-        {
-            for (int y = 0; y < H; y++)
-            {
-                Color32 c = Color.Lerp(top, bottom, y / (float)(H - 1));
-                int row = (H - 1 - y) * W;
-                for (int x = 0; x < W; x++) Pixels[row + x] = c;
-            }
-        }
-
+        // Colorie la zone (x0, y0) → (x1, y1) selon la fonction distance (voir l'explication en haut).
         void Shape(float x0, float y0, float x1, float y1, Func<float, float, float> distance, Color color)
         {
             // Bornes et distances en coordonnées logiques, converties en pixels réels.
@@ -260,16 +248,6 @@ namespace NuclearShift
                 var p1 = a + d * Mathf.Min(len, s + dash);
                 Line(p0.x, p0.y, p1.x, p1.y, thickness, color);
             }
-        }
-
-        /// <summary>Aiguille de cadran : trait effilé + moyeu.</summary>
-        public void Needle(float cx, float cy, float length, float degrees, Color color, float width = 7)
-        {
-            var tip = Polar(cx, cy, length, degrees);
-            var tail = Polar(cx, cy, length * .18f, degrees + 180);
-            Line(tail.x, tail.y, tip.x, tip.y, width, color);
-            Circle(cx, cy, width * 1.6f, color);
-            Circle(cx, cy, width * .7f, new Color(.04f, .07f, .1f));
         }
     }
 }

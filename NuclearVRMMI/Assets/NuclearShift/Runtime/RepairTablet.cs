@@ -7,18 +7,23 @@ using UnityEngine.XR.Interaction.Toolkit.Interactables;
 namespace NuclearShift
 {
     /// <summary>
-    /// Tablette qui remplace le classeur : une fiche par outil surveillé par un gyrophare
-    /// (Pompes, Puissance, Fusibles, Capteurs, Pression). Chaque fiche dessine le bon réglage
-    /// de la partie en cours (tiré au hasard à chaque partie). La tablette ne dit jamais quel
-    /// outil est en panne : ce sont les gyrophares. En haut : l'heure (6:55 → 7:00) et le cœur en °C.
+    /// LA TABLETTE DU JOUEUR : une fiche par outil (Pompes, Puissance, Fusibles, Capteurs, Pression).
+    /// Chaque fiche montre le BON réglage de l'outil pour le round en cours (il change à chaque round).
+    /// La tablette ne dit jamais quel outil est en panne : ce sont les gyrophares qui le disent.
+    /// En haut de l'écran : l'heure (6:55 → 7:00) et la température du cœur.
+    ///
+    /// Comment l'écran est fait :
+    /// - l'image (papier, schémas, annotations au feutre) est dessinée pixel par pixel par TabletPainter ;
+    /// - les textes sont de vrais textes TextMeshPro posés par-dessus (plus nets).
+    /// On ne redessine l'image que quand la fiche change ; l'heure et la température, elles,
+    /// sont mises à jour chaque seconde sans redessiner.
     /// </summary>
     public sealed class RepairTablet : MonoBehaviour
     {
+        // Taille de l'image en pixels « logiques ». Tous les dessins utilisent ces coordonnées.
         public const int Width = 512, Height = 683;
-        /// <summary>L'image de l'écran fait Width×Height × ce facteur (1024×1366).</summary>
+        /// <summary>L'image réelle est 2 fois plus grande (1024 × 1366) pour rester nette dans le casque.</summary>
         public const int ScreenSupersample = 2;
-        /// <summary>Version de la disposition (zones tactiles) : l'installeur la repose si elle a changé.</summary>
-        public const int CurrentLayout = 2;
         public static readonly JournalControl[] Pages = RepairRound.IncidentControls;
         public static int PageCount => Pages.Length;
         static readonly string[] Titles = { "POMPES", "PUISSANCE", "FUSIBLES", "CAPTEURS A · B · C", "PRESSION" };
@@ -32,18 +37,29 @@ namespace NuclearShift
             "Tourner la roue jusqu'à la zone indiquée",
         };
 
-        // Disposition (pixels, origine en haut à gauche).
-        const float ShiftStartSeconds = 6 * 3600 + 55 * 60;
+        const float ShiftStartSeconds = 6 * 3600 + 55 * 60; // 6:55:00 en secondes
 
-        // Palette : fiche papier plastifiée dans une tablette de terrain.
+        // Le papier va de y = 52 à y = 600 (pixels, origine en haut à gauche).
+        // Au-dessus : la barre d'état de la tablette. En dessous : les onglets.
         const float PaperTop = 52, PaperBottom = 600;
-        static readonly Color ChromeTone = new Color(.105f, .11f, .115f), ChromeLine = new Color(.22f, .23f, .24f);
-        static readonly Color PaperTone = new Color(.91f, .89f, .83f), GridTone = new Color(.42f, .6f, .74f, .2f);
-        static readonly Color Ink = new Color(.1f, .11f, .12f), Pencil = new Color(.4f, .41f, .42f), Faint = new Color(.1f, .11f, .12f, .32f);
-        static readonly Color Marker = new Color(.8f, .12f, .09f), Highlight = new Color(1f, .85f, .15f, .5f);
-        static readonly Color OkInk = new Color(.1f, .45f, .2f), Stamped = new Color(.7f, .12f, .1f);
-        static readonly Color StatusText = new Color(.9f, .9f, .86f), Dim = new Color(.58f, .58f, .55f);
-        static readonly Color Good = new Color(.45f, .86f, .52f), Warn = new Color(1f, .66f, .2f), Hot = new Color(1f, .32f, .22f);
+
+        // Couleurs : une fiche papier plastifiée glissée dans une tablette de chantier.
+        static readonly Color ChromeTone = new Color(.105f, .11f, .115f); // coque de la tablette
+        static readonly Color ChromeLine = new Color(.22f, .23f, .24f);
+        static readonly Color PaperTone = new Color(.91f, .89f, .83f);    // papier crème
+        static readonly Color GridTone = new Color(.42f, .6f, .74f, .2f); // quadrillage bleu
+        static readonly Color Ink = new Color(.1f, .11f, .12f);           // encre noire
+        static readonly Color Pencil = new Color(.4f, .41f, .42f);        // crayon gris
+        static readonly Color Faint = new Color(.1f, .11f, .12f, .32f);   // hachures
+        static readonly Color Marker = new Color(.8f, .12f, .09f);        // feutre rouge
+        static readonly Color Highlight = new Color(1f, .85f, .15f, .5f); // surligneur jaune
+        static readonly Color OkInk = new Color(.1f, .45f, .2f);          // tampon vert
+        static readonly Color Stamped = new Color(.7f, .12f, .1f);        // tampon rouge
+        static readonly Color StatusText = new Color(.9f, .9f, .86f);
+        static readonly Color Dim = new Color(.58f, .58f, .55f);
+        static readonly Color Good = new Color(.45f, .86f, .52f);         // cœur froid
+        static readonly Color Warn = new Color(1f, .66f, .2f);            // cœur chaud
+        static readonly Color Hot = new Color(1f, .32f, .22f);            // cœur brûlant
         // Couleur de l'intercalaire de chaque fiche (pompes, puissance, fusibles, capteurs, vanne).
         static readonly Color[] TabTones =
             { new Color(.28f, .47f, .74f), new Color(.8f, .28f, .22f), new Color(.92f, .74f, .16f), new Color(.3f, .6f, .36f), new Color(.92f, .52f, .16f) };
@@ -56,7 +72,6 @@ namespace NuclearShift
         [Tooltip("Taille de la dalle (m). L'image garde ses proportions et est centrée dedans.")]
         public Vector2 screenSize = new Vector2(.18f, .24f);
         public TMP_FontAsset font;
-        [HideInInspector] public int layout;
 
         [Header("Prise en main")]
         [Range(0, 70)] public float readingTilt = 30;
@@ -66,19 +81,18 @@ namespace NuclearShift
         public JournalState Reference { get; private set; }
         public int Page { get; private set; }
         public JournalControl CurrentControl => Pages[Page];
-        /// <summary>Texte principal visible à l'écran, pour les tests.</summary>
+        /// <summary>Texte principal visible à l'écran (utilisé par l'aperçu de l'éditeur).</summary>
         public string CurrentText { get; private set; } = string.Empty;
-        public Texture2D ScreenTexture => texture;
 
         /// <summary>Taille réellement occupée par l'image (proportions 512 × 683 conservées).</summary>
         public Vector2 DisplaySize
         {
             get
             {
-                float aspect = Width / (float)Height;
-                return screenSize.x / screenSize.y > aspect
-                    ? new Vector2(screenSize.y * aspect, screenSize.y)
-                    : new Vector2(screenSize.x, screenSize.x / aspect);
+                float imageRatio = Width / (float)Height;
+                float screenRatio = screenSize.x / screenSize.y;
+                if (screenRatio > imageRatio) return new Vector2(screenSize.y * imageRatio, screenSize.y); // dalle trop large
+                return new Vector2(screenSize.x, screenSize.x / imageRatio);                            // dalle trop haute
             }
         }
 
@@ -117,20 +131,34 @@ namespace NuclearShift
         void LateUpdate()
         {
             // Nouveau round : la tablette passe aux nouveaux réglages et revient à la première fiche.
-            var r = Round;
-            if (!preview && r != null && r.JournalMode && r.Journal != Reference) { Reference = r.Journal; Page = 0; }
+            var round = Round;
+            if (!preview && round != null && round.JournalMode && round.Journal != Reference)
+            {
+                Reference = round.Journal;
+                Page = 0;
+            }
             Redraw(false);
             RefreshStatus();
         }
 
         RepairRound Round => game != null ? game.Round : null;
-        bool Running => Round != null && Round.Running;
-        enum View { Welcome, Sheet, End, Intermission }
-        View Mode => preview ? View.Sheet
-            : Reference == null || Round == null || Round.Phase == RepairPhase.Ready ? View.Welcome
-            : Round.Phase == RepairPhase.Complete && !Round.Training ? View.End
-            : Round.Intermission ? View.Intermission : View.Sheet;
 
+        // Les 4 écrans possibles de la tablette.
+        enum View { Welcome, Sheet, End, Intermission }
+
+        View Mode
+        {
+            get
+            {
+                if (preview) return View.Sheet;
+                if (Reference == null || Round == null || Round.Phase == RepairPhase.Ready) return View.Welcome;
+                if (Round.Phase == RepairPhase.Complete && !Round.Training) return View.End;
+                if (Round.Intermission) return View.Intermission;
+                return View.Sheet;
+            }
+        }
+
+        // Un nombre qui change dès que ce qu'il faut dessiner change. Même nombre = on ne redessine pas.
         int Signature()
         {
             int key = Page * 131 + (Reference != null ? Reference.GetHashCode() : 0);
@@ -178,24 +206,36 @@ namespace NuclearShift
         void RefreshStatus()
         {
             if (clockLabel == null || heatLabel == null) return;
-            var r = Round;
-            bool live = r != null && r.Phase != RepairPhase.Ready && !r.Training;
-            int second = live ? WallClockSeconds(r) : -1;
-            int heat = live ? (r.Intermission ? -2 - Mathf.CeilToInt(r.IntermissionRemaining) : CoreCelsius(r)) : -1;
+            var round = Round;
+            bool live = round != null && round.Phase != RepairPhase.Ready && !round.Training;
+
+            // Heure en haut à gauche (-1 = pas de partie en cours).
+            int second = live ? WallClockSeconds(round) : -1;
             if (second != shownSecond)
             {
                 shownSecond = second;
-                if (second < 0) clockLabel.SetText(r != null && r.Training ? "TUTORIEL" : "6:55:00");
-                else clockLabel.SetText("{0}:{1:00}:{2:00}", second / 3600, second / 60 % 60, second % 60);
+                if (second >= 0) clockLabel.SetText("{0}:{1:00}:{2:00}", second / 3600, second / 60 % 60, second % 60);
+                else if (round != null && round.Training) clockLabel.SetText("TUTORIEL");
+                else clockLabel.SetText("6:55:00");
             }
-            if (heat != shownHeat)
-            {
-                shownHeat = heat;
-                if (heat <= -2) heatLabel.SetText("SUITE DANS {0} s", -2 - heat);
-                else if (heat < 0) heatLabel.SetText("FIN 7:00");
-                else heatLabel.SetText("{0} °C", heat);
-                heatLabel.color = heat < 0 ? Dim : heat >= 725 ? Hot : heat >= 650 ? Warn : Good;
-            }
+
+            // En haut à droite : la température du cœur, ou le compte à rebours de la pause entre deux rounds.
+            // On range tout dans un seul nombre pour savoir si ça a changé :
+            //   -1 = pas de partie ; -2, -3, -4... = pause avec 0, 1, 2... secondes restantes ; sinon °C.
+            int heat = -1;
+            if (live && round.Intermission) heat = -2 - Mathf.CeilToInt(round.IntermissionRemaining);
+            else if (live) heat = CoreCelsius(round);
+            if (heat == shownHeat) return;
+            shownHeat = heat;
+
+            if (heat <= -2) heatLabel.SetText("SUITE DANS {0} s", -2 - heat);
+            else if (heat < 0) heatLabel.SetText("FIN 7:00");
+            else heatLabel.SetText("{0} °C", heat);
+
+            if (heat < 0) heatLabel.color = Dim;
+            else if (heat >= 725) heatLabel.color = Hot;
+            else if (heat >= 650) heatLabel.color = Warn;
+            else heatLabel.color = Good;
         }
 
         // ---------------------------------------------------------------- écrans
@@ -246,19 +286,38 @@ namespace NuclearShift
         /// <summary>Coup de tampon encreur légèrement de travers, avec la consigne du geste en dessous.</summary>
         void Stamp(string value, string note, Color ink, float tilt, int seed)
         {
-            var p = painter;
-            float cx = 256, cy = 522, hw = 214, hh = 31;
-            float a = -tilt * Mathf.Deg2Rad;
-            Vector2 R(float dx, float dy) => new Vector2(cx + dx * Mathf.Cos(a) - dy * Mathf.Sin(a), cy + dx * Mathf.Sin(a) + dy * Mathf.Cos(a));
+            float cx = 256, cy = 522;
             var faded = new Color(ink.r, ink.g, ink.b, .85f);
-            foreach (float inset in new[] { 0f, 7f })
-            {
-                var c = new[] { R(-hw + inset, -hh + inset), R(hw - inset, -hh + inset), R(hw - inset, hh - inset), R(-hw + inset, hh - inset) };
-                for (int i = 0; i < 4; i++)
-                    p.HandLine(c[i].x, c[i].y, c[(i + 1) % 4].x, c[(i + 1) % 4].y, inset == 0 ? 3.5f : 1.6f, faded, seed + i);
-            }
+            // Deux cadres : un épais à l'extérieur, un fin 7 px à l'intérieur.
+            TiltedBox(cx, cy, 214, 31, -tilt, 3.5f, faded, seed);
+            TiltedBox(cx, cy, 214 - 7, 31 - 7, -tilt, 1.6f, faded, seed);
             Label("<b>" + value + "</b>", cx, cy + 1, 27, ink, Align.Center, 400, 1, tilt);
             if (!string.IsNullOrEmpty(note)) Label("<i>→ " + note + "</i>", 34, 578, 15, Ink, Align.Left, 440);
+        }
+
+        /// <summary>Rectangle tracé « à la main », centré en (cx, cy), demi-largeur hw, demi-hauteur hh, tourné de angle degrés.</summary>
+        void TiltedBox(float cx, float cy, float hw, float hh, float angle, float thickness, Color ink, int seed)
+        {
+            var corners = new[]
+            {
+                Rotate(cx, cy, -hw, -hh, angle),
+                Rotate(cx, cy, hw, -hh, angle),
+                Rotate(cx, cy, hw, hh, angle),
+                Rotate(cx, cy, -hw, hh, angle),
+            };
+            for (int i = 0; i < 4; i++)
+            {
+                var from = corners[i];
+                var to = corners[(i + 1) % 4];
+                painter.HandLine(from.x, from.y, to.x, to.y, thickness, ink, seed + i);
+            }
+        }
+
+        // Le point (cx + dx, cy + dy) tourné de « degrees » autour de (cx, cy).
+        static Vector2 Rotate(float cx, float cy, float dx, float dy, float degrees)
+        {
+            float a = degrees * Mathf.Deg2Rad;
+            return new Vector2(cx + dx * Mathf.Cos(a) - dy * Mathf.Sin(a), cy + dx * Mathf.Sin(a) + dy * Mathf.Cos(a));
         }
 
         void Check(float x, float y, bool done, Color ink, int seed)
@@ -322,10 +381,8 @@ namespace NuclearShift
             }
             // Grand tampon en travers du rapport.
             var ink = won ? OkInk : Marker;
-            float cx = 256, cy = 410, a = (won ? 5 : -7) * Mathf.Deg2Rad;
-            Vector2 R(float dx, float dy) => new Vector2(cx + dx * Mathf.Cos(a) - dy * Mathf.Sin(a), cy + dx * Mathf.Sin(a) + dy * Mathf.Cos(a));
-            var corners = new[] { R(-170, -36), R(170, -36), R(170, 36), R(-170, 36) };
-            for (int i = 0; i < 4; i++) p.HandLine(corners[i].x, corners[i].y, corners[(i + 1) % 4].x, corners[(i + 1) % 4].y, 5, new Color(ink.r, ink.g, ink.b, .8f), 40 + i);
+            float cx = 256, cy = 410;
+            TiltedBox(cx, cy, 170, 36, won ? 5 : -7, 5, new Color(ink.r, ink.g, ink.b, .8f), 40);
             Label("<b>" + (won ? "QUART TENU" : "CENTRALE PERDUE") + "</b>", cx, cy, 36, ink, Align.Center, 330, 1, won ? -5 : 7);
             Stamp("APPUYER SUR PRÊT", "pour reprendre un quart.", Stamped, -1.5f, 50);
             Footer(false);
@@ -554,11 +611,8 @@ namespace NuclearShift
                 Label("NUCLEAR SHIFT  ·  EXPLOITATION", 256, 641, 13, Dim, Align.Center, 400);
                 return;
             }
-            foreach (var (x, dir) in new[] { (PreviousArrow.x, -1f), (NextArrow.x, 1f) })
-            {
-                p.Ring(x, 638, 22, 2.5f, Dim);
-                p.Triangle(new Vector2(x + dir * 9, 638), new Vector2(x - dir * 7, 627), new Vector2(x - dir * 7, 649), PaperTone);
-            }
+            DrawArrow(PreviousArrow.x, -1);
+            DrawArrow(NextArrow.x, 1);
             // Intercalaires de classeur : l'onglet de la fiche ouverte prolonge la page.
             for (int i = 0; i < PageCount; i++)
             {
@@ -574,19 +628,17 @@ namespace NuclearShift
             }
         }
 
+        // Flèche ronde « fiche précédente » (dir = -1) ou « fiche suivante » (dir = 1).
+        void DrawArrow(float x, float dir)
+        {
+            painter.Ring(x, 638, 22, 2.5f, Dim);
+            painter.Triangle(new Vector2(x + dir * 9, 638), new Vector2(x - dir * 7, 627), new Vector2(x - dir * 7, 649), PaperTone);
+        }
+
         /// <summary>Rectangle (pixels écran) de l'onglet tactile d'une fiche.</summary>
         public static Rect TabRect(int index) => new Rect(78 + index * 72, 614, 66, 48);
         public static Vector2 PreviousArrow => new Vector2(40, 638);
         public static Vector2 NextArrow => new Vector2(472, 638);
-
-        /// <summary>Position locale (repère de l'objet tablette) d'un pixel de l'écran.</summary>
-        public Vector3 ScreenToLocal(Vector2 pixel)
-        {
-            if (screenRoot == null) return Vector3.zero;
-            var size = DisplaySize;
-            var onScreen = new Vector3((pixel.x / Width - .5f) * size.x, (.5f - pixel.y / Height) * size.y, 0);
-            return transform.InverseTransformPoint(screenRoot.TransformPoint(onScreen));
-        }
 
         // ---------------------------------------------------------------- rendu
 
