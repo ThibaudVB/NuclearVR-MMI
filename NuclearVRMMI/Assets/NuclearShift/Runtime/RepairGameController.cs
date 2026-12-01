@@ -86,6 +86,9 @@ namespace NuclearShift
             Tablet = GetComponentInChildren<RepairTablet>();
             if (Tablet != null && Tablet.game == null) Tablet.game = this;
 
+            // Écran de consignes au début de chaque partie + annonces « ROUND n ».
+            if (GetComponent<PlantBriefing>() == null) gameObject.AddComponent<PlantBriefing>();
+
             HideOldDisplays();
             HideTutorialButton();
             SetupControls();

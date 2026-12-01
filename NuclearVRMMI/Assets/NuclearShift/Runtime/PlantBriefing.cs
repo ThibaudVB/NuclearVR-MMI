@@ -37,6 +37,11 @@ namespace NuclearShift
         float briefingTime = -1;   // -1 = pas de consignes à l'écran
         float endAt;               // moment où le noir commence à s'effacer
         bool skipWasDown;
+        bool sceneHidden;          // vrai tant que la caméra ne montre que le texte
+        int savedMask;
+        CameraClearFlags savedClear;
+        Color savedBackground;
+        const int BriefingLayer = 31; // couche qui ne contient que les textes de consignes
         readonly List<UnityEngine.XR.InputDevice> controllers = new List<UnityEngine.XR.InputDevice>();
 
         // Annonce de round
@@ -59,10 +64,13 @@ namespace NuclearShift
         void Start()
         {
             game = GetComponent<RepairGameController>();
-            font = game.clock != null ? game.clock.font : TMP_Settings.defaultFontAsset;
-        }
+            font = game.clock != null ? game.clock.font : TMP_Settings.defaultFontAsset;        }
 
-        void OnDisable() => Showing = false;
+        void OnDisable()
+        {
+            HideScene(false);
+            Showing = false;
+        }
 
         void LateUpdate()
         {
@@ -92,7 +100,11 @@ namespace NuclearShift
         void StartBriefing()
         {
             FindEyes();
-            if (eyes == null) return;
+            if (eyes == null)
+            {
+                Debug.LogWarning("BRIEFING : caméra du joueur introuvable.");
+                return;
+            }
             HideAll();
             Showing = true;
             briefingTime = 0;
@@ -111,28 +123,72 @@ namespace NuclearShift
                 "Ne laisse jamais le cœur atteindre <color=#ff3b2f><b>800 °C</b></color>.",
                 new Vector3(0, .02f, 0), .42f, new Color(.92f, .92f, .9f), false);
             countdown = Text(briefingText.transform, "", new Vector3(0, -.44f, 0), .36f, new Color(.65f, .7f, .75f), false);
+
+            // Environnement totalement noir : la caméra ne montre plus que les textes.
+            // (Sinon les écrans du pupitre, plus proches, cachaient une partie du texte.)
+            SetLayer(briefingText.transform, BriefingLayer);
+            HideScene(true);
+            Debug.Log("BRIEFING : consignes affichées.");
+        }
+
+        void HideScene(bool hide)
+        {
+            if (hide == sceneHidden || eyes == null) return;
+            sceneHidden = hide;
+            if (hide)
+            {
+                savedMask = eyes.cullingMask;
+                savedClear = eyes.clearFlags;
+                savedBackground = eyes.backgroundColor;
+                eyes.cullingMask = 1 << BriefingLayer;
+                eyes.clearFlags = CameraClearFlags.SolidColor;
+                eyes.backgroundColor = Color.black;
+            }
+            else
+            {
+                eyes.cullingMask = savedMask;
+                eyes.clearFlags = savedClear;
+                eyes.backgroundColor = savedBackground;
+            }
+        }
+
+        static void SetLayer(Transform t, int layer)
+        {
+            t.gameObject.layer = layer;
+            foreach (Transform child in t) SetLayer(child, layer);
         }
 
         void PlayBriefing()
         {
             briefingTime += Time.unscaledDeltaTime;
 
-            // Bouton A : on passe directement au fondu de fin.
+            // Bouton A : on passe directement à la fin.
             bool waiting = briefingTime < endAt;
-            if (waiting && briefingTime > IgnoreInputFor && SkipPressed()) endAt = briefingTime;
+            if (waiting && briefingTime > IgnoreInputFor && SkipPressed())
+            {
+                endAt = briefingTime;
+                Debug.Log("BRIEFING : passé par le joueur.");
+            }
 
-            int secondsLeft = Mathf.Max(1, Mathf.CeilToInt(endAt - briefingTime));
-            countdown.SetText("Appuie sur <b>A</b> (manette droite) pour commencer  ·  début automatique dans {0} s", secondsLeft);
+            if (briefingTime < endAt)
+            {
+                int secondsLeft = Mathf.Max(1, Mathf.CeilToInt(endAt - briefingTime));
+                countdown.SetText("Appuie sur <b>A</b> (manette droite) pour commencer  ·  début automatique dans {0} s", secondsLeft);
+                return;
+            }
 
-            // Pendant le fondu de fin, textes et noir s'effacent ensemble.
+            // Fin : les textes partent, le décor revient derrière le noir, puis le noir s'efface.
+            if (briefingText != null)
+            {
+                Destroy(briefingText);
+                briefingText = null;
+                HideScene(false);
+            }
             float fadeProgress = Mathf.Clamp01((briefingTime - endAt) / FadeLength);
-            float alpha = 1 - fadeProgress;
-            foreach (var text in briefingText.GetComponentsInChildren<TextMeshPro>()) text.alpha = alpha;
-            blackMaterial.SetColor("_BaseColor", new Color(0, 0, 0, alpha));
+            blackMaterial.SetColor("_BaseColor", new Color(0, 0, 0, 1 - fadeProgress));
 
             if (fadeProgress < 1) return;
             Destroy(blackScreen);
-            Destroy(briefingText);
             briefingTime = -1;
             Showing = false;
             ShowBanner(game.Round.JournalRound); // annonce du round 1
@@ -211,6 +267,7 @@ namespace NuclearShift
 
         void HideAll()
         {
+            HideScene(false);
             if (blackScreen != null) Destroy(blackScreen);
             if (briefingText != null) Destroy(briefingText);
             if (banner != null) Destroy(banner.transform.parent.gameObject);
