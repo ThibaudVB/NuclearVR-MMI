@@ -112,6 +112,7 @@ namespace NuclearShift
         {
             if (game == null) return;
             var r = game.Round;
+            if (stage == Stage.Idle) UpdateWinScreen(r);
             if (stage == Stage.Idle && r.Meltdown) Begin();
             else if (stage != Stage.Idle && !r.Meltdown) { ResetAll(); return; }
             if (stage == Stage.Running) Advance(Time.deltaTime);
@@ -584,26 +585,71 @@ namespace NuclearShift
             panelShown = true;
             panel = Track(new GameObject("DisasterEndScreen"));
             // Écran de fin le plus simple possible : ce qui s'est passé, et quoi faire.
-            Line("PERDU", new Vector3(0, .12f, 0), 1.8f, new Color(1, .18f, .08f), FontStyles.Bold);
-            Line("Appuie sur PRÊT pour rejouer", new Vector3(0, -.12f, 0), .55f, new Color(.9f, .9f, .88f), FontStyles.Normal);
+            EndScreenLines(panel.transform, "PERDU", new Color(1, .18f, .08f));
             SetLayer(panel.transform, EndLayer);
             PlacePanel();
         }
 
-        void PlacePanel()
+        // Les deux lignes communes aux écrans de fin (perdu / gagné).
+        void EndScreenLines(Transform parent, string title, Color titleColor)
         {
-            if (panel == null || playerCamera == null) return;
+            Line(parent, title, new Vector3(0, .12f, 0), 1.8f, titleColor, FontStyles.Bold);
+            Line(parent, "Appuie sur PRÊT pour rejouer", new Vector3(0, -.12f, 0), .55f, new Color(.9f, .9f, .88f), FontStyles.Normal);
+        }
+
+        void PlacePanel() => PlaceInFront(panel);
+
+        // Place un écran de fin à 1,70 m devant le joueur, face à lui.
+        void PlaceInFront(GameObject screen)
+        {
+            if (screen == null || playerCamera == null) return;
             var cam = playerCamera.transform;
             var forward = Vector3.ProjectOnPlane(cam.forward, Vector3.up);
             if (forward.sqrMagnitude < .01f) forward = Vector3.forward;
             forward.Normalize();
-            panel.transform.SetPositionAndRotation(cam.position + forward * 1.7f + Vector3.up * .05f, Quaternion.LookRotation(forward));
+            screen.transform.SetPositionAndRotation(cam.position + forward * 1.7f + Vector3.up * .05f, Quaternion.LookRotation(forward));
         }
 
-        void Line(string text, Vector3 local, float size, Color color, FontStyles style)
+        // ── Écran de victoire : même style que PERDU, en vert, quand les 3 rounds sont tenus. ──
+
+        GameObject winPanel;
+        readonly List<Canvas> boardsHiddenForWin = new List<Canvas>();
+
+        void UpdateWinScreen(RepairRound round)
+        {
+            bool won = round.Phase == RepairPhase.Complete && round.Won;
+            if (won && winPanel == null) ShowWinScreen();
+            else if (!won && winPanel != null) HideWinScreen();
+        }
+
+        void ShowWinScreen()
+        {
+            if (playerCamera == null || !playerCamera.isActiveAndEnabled) ResolvePlayer();
+            winPanel = new GameObject("WinEndScreen");
+            EndScreenLines(winPanel.transform, "GAGNÉ", new Color(.35f, 1, .55f));
+            PlaceInFront(winPanel);
+
+            // Comme pour PERDU, l'écran de fin remplace la grande horloge.
+            foreach (var board in FindObjectsByType<ShiftClockBoard>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+            {
+                if (!board.TryGetComponent<Canvas>(out var canvas) || !canvas.enabled) continue;
+                canvas.enabled = false;
+                boardsHiddenForWin.Add(canvas);
+            }
+        }
+
+        void HideWinScreen()
+        {
+            Destroy(winPanel);
+            winPanel = null;
+            foreach (var canvas in boardsHiddenForWin) if (canvas != null) canvas.enabled = true;
+            boardsHiddenForWin.Clear();
+        }
+
+        void Line(Transform parent, string text, Vector3 local, float size, Color color, FontStyles style)
         {
             var go = new GameObject("Line");
-            go.transform.SetParent(panel.transform, false);
+            go.transform.SetParent(parent, false);
             go.transform.localPosition = local;
             var tmp = go.AddComponent<TextMeshPro>();
             if (font != null) tmp.font = font;

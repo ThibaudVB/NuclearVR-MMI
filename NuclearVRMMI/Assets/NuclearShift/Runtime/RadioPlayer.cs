@@ -38,6 +38,10 @@ namespace NuclearShift
         int index;
         bool muted, started;
         float lastPress = -10;
+
+        // Pas de radio dans le menu principal : elle attend en pause que le joueur soit à son poste.
+        bool heldForMenu;
+        bool gameStartedOnce;
         float nextTrackAt = -1; // moment où la piste suivante démarre (-1 = pas d'attente en cours)
 
         // Le bouton stop clignote doucement tant que la musique joue : le joueur voit qu'il peut couper la radio.
@@ -127,6 +131,31 @@ namespace NuclearShift
             muted = startMuted;
             source.mute = muted;
             Play(Mathf.Clamp(startTrack, 0, Count - 1));
+            if (InMainMenu()) Hold(true);
+        }
+
+        /// <summary>
+        /// Vrai quand le joueur est dans le menu principal : au lancement du jeu (avant la première partie),
+        /// ou quand il rouvre le menu hors partie. Le menu de pause, lui, n'arrête pas la radio.
+        /// </summary>
+        bool InMainMenu()
+        {
+            var menu = PlantMenuController.Current;
+            if (menu == null || menu.game == null) return false;
+            if (menu.game.Round.Running)
+            {
+                gameStartedOnce = true;
+                return false;
+            }
+            return !gameStartedOnce || menu.Visible;
+        }
+
+        // Met la radio en pause (sans perdre l'endroit de la musique) ou la relance.
+        void Hold(bool hold)
+        {
+            heldForMenu = hold;
+            if (hold) source.Pause();
+            else source.UnPause();
         }
 
         public void Next()
@@ -178,6 +207,7 @@ namespace NuclearShift
             source.clip = tracks[index];
             source.time = 0;
             source.Play();
+            if (heldForMenu) source.Pause(); // dans le menu principal : prête, mais silencieuse
             started = true;
             Refresh();
         }
@@ -222,7 +252,11 @@ namespace NuclearShift
         {
             if (pressedButton != null && Time.unscaledTime >= releaseAt) ReleaseButton();
 
+            bool inMenu = InMainMenu();
+            if (inMenu != heldForMenu) Hold(inMenu);
+
             BlinkStopButton();
+            if (heldForMenu) return; // en pause : pas de piste suivante
 
             // Fin de piste : 20 s de silence, puis la piste suivante (la sourdine ne coupe pas la lecture).
             bool trackEnded = started && Count > 0 && !source.isPlaying;
