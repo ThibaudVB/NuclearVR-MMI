@@ -1,41 +1,54 @@
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 
 namespace NuclearShift
 {
     /// <summary>
-    /// Fond animé du menu principal : un grand écran derrière la fenêtre du menu, sur lequel passe en boucle
-    /// une suite de plans filmés en direct dans la scène par une caméra de cinéma (pupitre, baie vitrée,
-    /// tablette, survol de la centrale, pied des tours, réacteur), avec fondus et carton de titre.
-    /// La caméra du joueur ne bouge jamais (confort en VR). S'installe tout seul au chargement de la scène.
+    /// MENU PRINCIPAL IMMERSIF (en VR comme sur PC).
+    /// Quand le menu principal est ouvert (pas de partie en cours), le joueur n'est plus dans la salle :
+    /// il est déplacé dans le décor, de point de vue en point de vue (au-dessus de la centrale, au pied
+    /// des tours, près du réacteur, dans la salle), avec un fondu au noir à chaque changement de plan.
+    /// Le menu flotte devant lui.
+    /// Dès qu'il appuie sur JOUER (ou TUTORIEL), fondu au noir et retour à son poste dans la salle.
+    ///
+    /// Confort VR : pendant un plan, le joueur glisse très lentement en ligne droite, sans tourner ;
+    /// les rotations se font seulement pendant le noir.
+    /// Le menu de pause (Échap pendant une partie) reste, lui, dans la salle.
+    /// S'installe tout seul au chargement de la scène.
     /// </summary>
     public sealed class PlantMenuBackdrop : MonoBehaviour
     {
         public PlantMenuController menu;
         [Tooltip("Durée de chaque plan (s).")]
-        public float shotLength = 7.5f;
+        public float shotLength = 9f;
         [Tooltip("Durée des fondus au noir entre deux plans (s).")]
-        public float fade = .9f;
-        [Tooltip("Luminosité de l'image (les plans de nuit sont sombres).")]
-        public float brightness = 1.35f;
-        [Tooltip("Distance de l'écran derrière la fenêtre du menu (m) et largeur de l'écran (m).")]
-        public float depth = .06f, width = 1.6f;
+        public float fade = .6f;
 
+        // Un plan = où sont les yeux au début et à la fin, et vers où on regarde (seulement à l'horizontale).
         struct Shot
         {
             public string title;
-            public Vector3 fromPos, toPos, fromLook, toLook;
-            public float fov;
+            public Vector3 from, to, lookAt;
         }
 
+        // Le menu vit sur sa propre couche (30). Utile si une autre caméra doit l'ignorer.
+        const int MenuLayer = 30;
+
         Shot[] shots;
-        Camera cam;
-        RenderTexture target;
-        Material screenMat;
-        Transform screen;
-        TextMeshPro caption;
+        Transform rig;     // le XR Origin : c'est lui qu'on déplace (jamais la caméra suivie par le casque)
+        Camera eyes;
+        bool immersive;
         float clock;
-        int index, shownIndex = -1;
+        int index;
+        Vector3 rigAtCut;  // position du rig au début du plan
+        Vector3 homePosition;       // la place du joueur dans la salle
+        Quaternion homeRotation;
+        TextMeshPro caption;        // titre du plan, sous le menu
+        Material fadeMaterial;
+        float fadeOutAfterReturn;   // noir restant après le retour dans la salle
+        readonly List<Behaviour> frozenMovement = new List<Behaviour>();
+        readonly List<CharacterController> frozenBodies = new List<CharacterController>();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Install()
@@ -48,16 +61,76 @@ namespace NuclearShift
         void Start()
         {
             if (menu == null) menu = GetComponent<PlantMenuController>();
-            if (menu == null || menu.window == null) { enabled = false; return; }
+            if (menu == null || menu.window == null || menu.playerCamera == null || menu.xrRoot == null)
+            {
+                enabled = false;
+                return;
+            }
+            rig = menu.xrRoot;
+            eyes = menu.playerCamera;
             BuildShots();
-            BuildCamera();
-            BuildScreen();
+            BuildFade();
+            BuildCaption();
             SeeThroughWindow();
             SetLayer(menu.window, MenuLayer);
-            if (menu.playerCamera != null) menu.playerCamera.cullingMask |= 1 << MenuLayer; // le joueur, lui, le voit
+            eyes.cullingMask |= 1 << MenuLayer;
         }
 
-        // Le fond de la fenêtre du menu devient translucide : on voit les plans animés à travers.
+        void BuildShots()
+        {
+            shots = new[]
+            {
+                new Shot { title = "CENTRALE NUCLÉAIRE  ·  2 RÉACTEURS", from = new Vector3(-62, 24, 0), to = new Vector3(-57, 23.5f, -2), lookAt = new Vector3(0, 8, 80) },
+                new Shot { title = "TOURS DE REFROIDISSEMENT", from = new Vector3(-40, 2.8f, 90), to = new Vector3(-36, 3, 91), lookAt = new Vector3(20, 25, 130) },
+                new Shot { title = "RÉACTEUR 2", from = new Vector3(22, 12, 4), to = new Vector3(25, 12.5f, 6), lookAt = new Vector3(61, 18, 52) },
+                new Shot { title = "SALLE DE CONTRÔLE  ·  06:55", from = new Vector3(-.5f, 1.75f, -1f), to = new Vector3(.3f, 1.75f, -1f), lookAt = new Vector3(0, 1.2f, 4) },
+            };
+        }
+
+        // Fondu au noir : un petit carré noir collé devant les yeux, dessiné par-dessus tout.
+        void BuildFade()
+        {
+            var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            quad.name = "MenuFade";
+            Destroy(quad.GetComponent<Collider>());
+            quad.layer = MenuLayer;
+            quad.transform.SetParent(eyes.transform, false);
+            quad.transform.localPosition = new Vector3(0, 0, Mathf.Max(.06f, eyes.nearClipPlane * 2));
+            quad.transform.localScale = Vector3.one * 2;
+            var shader = Resources.Load<Shader>("NuclearShiftScreenFade");
+            fadeMaterial = new Material(shader != null ? shader : Shader.Find("Universal Render Pipeline/Unlit")) { name = "MenuFade" };
+            var renderer = quad.GetComponent<Renderer>();
+            renderer.sharedMaterial = fadeMaterial;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            SetFade(0);
+        }
+
+        void SetFade(float black)
+        {
+            fadeMaterial.SetColor("_BaseColor", new Color(0, 0, 0, Mathf.Clamp01(black)));
+        }
+
+        // Titre du plan, en petit sous la fenêtre du menu.
+        void BuildCaption()
+        {
+            var label = new GameObject("MenuShotTitle");
+            label.transform.SetParent(menu.window, false);
+            float s = Mathf.Max(1e-5f, menu.window.lossyScale.x);
+            label.transform.localPosition = new Vector3(0, -(menu.window.rect.height * .5f) - .04f / s, 0);
+            label.transform.localScale = Vector3.one * (.006f / s);
+            caption = label.AddComponent<TextMeshPro>();
+            if (menu.game != null && menu.game.clock != null) caption.font = menu.game.clock.font;
+            caption.fontSize = 46;
+            caption.characterSpacing = 6;
+            caption.alignment = TextAlignmentOptions.Center;
+            caption.rectTransform.sizeDelta = new Vector2(150, 10);
+            caption.textWrappingMode = TextWrappingModes.NoWrap;
+            caption.color = new Color(.85f, .9f, .88f, .9f);
+            caption.gameObject.SetActive(false);
+        }
+
+        // Le grand fond de la fenêtre devient translucide : on voit le décor à travers.
         // (Les boutons, eux, restent opaques et lisibles.)
         void SeeThroughWindow()
         {
@@ -65,59 +138,12 @@ namespace NuclearShift
             float windowArea = windowSize.x * windowSize.y;
             foreach (var image in menu.window.GetComponentsInChildren<UnityEngine.UI.Image>(true))
             {
-                // Seulement les grands fonds (au moins la moitié de la fenêtre), pas les boutons.
                 Vector2 size = image.rectTransform.rect.size;
-                if (size.x * size.y < windowArea * .5f) continue;
+                if (size.x * size.y < windowArea * .5f) continue; // seulement les grands fonds
                 // On passe par le CanvasRenderer : la couleur de l'Image, elle, est remise par PlantMenuControl.
                 image.canvasRenderer.SetAlpha(.45f);
             }
         }
-
-        void BuildShots()
-        {
-            const float G = -.5f;
-            var list = new System.Collections.Generic.List<Shot>
-            {
-                // Travelling latéral par-dessus l'épaule : tout le pupitre, les écrans et la baie vitrée.
-                new Shot { title = "SALLE DE CONTRÔLE", fromPos = new Vector3(-.85f, 1.95f, -1.4f), toPos = new Vector3(.85f, 1.95f, -1.4f), fromLook = new Vector3(0, 1, .7f), toLook = new Vector3(0, 1, .7f), fov = 52 },
-                // Vue d'ensemble de la salle, puis on glisse vers la baie et la centrale de nuit.
-                new Shot { title = "BAIE VITRÉE  ·  06:55", fromPos = new Vector3(0, 2.2f, -1.5f), toPos = new Vector3(.1f, 1.85f, 1.6f), fromLook = new Vector3(0, 1.1f, 1.2f), toLook = new Vector3(4, 10, 90), fov = 58 },
-            };
-            var tablet = FindAnyObjectByType<RepairTablet>(FindObjectsInactive.Exclude);
-            if (tablet != null)
-            {
-                var t = tablet.transform.position;
-                list.Add(new Shot { title = "FICHES D'EXPLOITATION", fromPos = t + new Vector3(-.45f, .35f, -.35f), toPos = t + new Vector3(.3f, .3f, -.45f), fromLook = t, toLook = t + Vector3.up * .02f, fov = 40 });
-            }
-            list.Add(new Shot { title = "CENTRALE NUCLÉAIRE  ·  2 RÉACTEURS", fromPos = new Vector3(-120, 55, -10), toPos = new Vector3(-60, 48, -40), fromLook = new Vector3(0, 10, 80), toLook = new Vector3(10, 12, 90), fov = 50 });
-            list.Add(new Shot { title = "TOURS DE REFROIDISSEMENT", fromPos = new Vector3(-45, G + 3, 88), toPos = new Vector3(-8, G + 4, 96), fromLook = new Vector3(20, 30, 130), toLook = new Vector3(30, 26, 128), fov = 62 });
-            list.Add(new Shot { title = "RÉACTEUR 2", fromPos = new Vector3(30, G + 5, 18), toPos = new Vector3(48, G + 9, 26), fromLook = new Vector3(61, 18, 52), toLook = new Vector3(61, 22, 52), fov = 50 });
-            shots = list.ToArray();
-        }
-
-        void BuildCamera()
-        {
-            bool mobile = Application.isMobilePlatform;
-            target = new RenderTexture(mobile ? 960 : 1280, mobile ? 540 : 720, 24, RenderTextureFormat.ARGB32) { name = "MenuBackdrop", antiAliasing = mobile ? 2 : 4 };
-            var go = new GameObject("MenuCinemaCamera");
-            go.transform.SetParent(transform, false);
-            cam = go.AddComponent<Camera>();
-            cam.targetTexture = target;
-            cam.stereoTargetEye = StereoTargetEyeMask.None;
-            cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(.008f, .015f, .04f);
-            cam.nearClipPlane = .05f;
-            cam.farClipPlane = 420;
-            cam.allowHDR = false;
-            cam.depth = -10;
-            // Tout le décor, sauf la couche du menu (31 = écran de fin de PlantDisaster).
-            cam.cullingMask = ~((1 << 31) | (1 << MenuLayer));
-            cam.enabled = false;
-        }
-
-        // Le menu (fenêtre + écran du fond) vit sur sa propre couche, que la caméra de cinéma ne filme pas :
-        // sinon on verrait une copie du menu dans les plans de la salle.
-        const int MenuLayer = 30;
 
         static void SetLayer(Transform t, int layer)
         {
@@ -125,96 +151,124 @@ namespace NuclearShift
             foreach (Transform child in t) SetLayer(child, layer);
         }
 
-        void BuildScreen()
-        {
-            var window = menu.window;
-            var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            go.name = "MenuBackdropScreen";
-            Destroy(go.GetComponent<Collider>());
-            go.layer = window.gameObject.layer;
-            screen = go.transform;
-            screen.SetParent(window, false);
-            float s = Mathf.Max(1e-5f, window.lossyScale.x);
-            screen.localPosition = new Vector3(0, 0, depth / s);
-            screen.localRotation = Quaternion.identity;
-            screen.localScale = new Vector3(width / s, width * 9 / 16 / s, 1);
-            // Shader maison (Resources/NuclearShiftMenuBackdrop) : l'écran est dessiné par-dessus le décor,
-            // sinon le pupitre de la salle, plus proche que l'écran, en cache toute la moitié basse.
-            var shader = Resources.Load<Shader>("NuclearShiftMenuBackdrop");
-            if (shader == null) shader = Shader.Find("Universal Render Pipeline/Unlit");
-            screenMat = new Material(shader) { name = "MenuBackdrop" };
-            if (screenMat.HasProperty("_BaseMap")) screenMat.SetTexture("_BaseMap", target);
-            screenMat.mainTexture = target;
-            var r = go.GetComponent<Renderer>();
-            r.sharedMaterial = screenMat;
-            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            r.receiveShadows = false;
-
-            // Cadre sombre autour de l'image.
-            var frame = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            frame.name = "MenuBackdropFrame";
-            Destroy(frame.GetComponent<Collider>());
-            frame.layer = go.layer;
-            frame.transform.SetParent(window, false);
-            frame.transform.localPosition = new Vector3(0, 0, (depth + .01f) / s);
-            frame.transform.localScale = new Vector3((width + .06f) / s, (width * 9 / 16 + .06f) / s, 1);
-            var frameMat = new Material(screenMat) { name = "MenuBackdropFrame" };
-            if (frameMat.HasProperty("_BaseMap")) frameMat.SetTexture("_BaseMap", Texture2D.whiteTexture);
-            frameMat.mainTexture = Texture2D.whiteTexture;
-            if (frameMat.HasProperty("_BaseColor")) frameMat.SetColor("_BaseColor", new Color(.03f, .04f, .05f));
-            frameMat.renderQueue = screenMat.renderQueue - 1; // le cadre d'abord, l'image par-dessus
-            frame.GetComponent<Renderer>().sharedMaterial = frameMat;
-
-            // Carton de titre du plan, en bas à gauche de l'écran.
-            var label = new GameObject("MenuBackdropCaption");
-            label.layer = go.layer;
-            label.transform.SetParent(window, false);
-            float k = width / 2.3f; // le titre suit la taille de l'écran
-            label.transform.localPosition = new Vector3(-width * .5f / s + .06f * k / s, -width * 9 / 32 / s + .07f * k / s, (depth - .005f) / s);
-            label.transform.localScale = Vector3.one * (.01f * k / s);
-            caption = label.AddComponent<TextMeshPro>();
-            if (menu.game != null && menu.game.clock != null) caption.font = menu.game.clock.font;
-            caption.fontSize = 46;
-            caption.characterSpacing = 6;
-            caption.alignment = TextAlignmentOptions.BottomLeft;
-            caption.rectTransform.pivot = new Vector2(0, 0);
-            caption.rectTransform.sizeDelta = new Vector2(150, 10);
-            caption.textWrappingMode = TextWrappingModes.NoWrap;
-            caption.color = new Color(.85f, .9f, .88f, .9f);
-            // Le titre aussi passe par-dessus le pupitre, et après l'image.
-            caption.fontMaterial.SetFloat("unity_GUIZTestMode", (float)UnityEngine.Rendering.CompareFunction.Always);
-            caption.fontMaterial.renderQueue = screenMat.renderQueue + 1;
-        }
-
         void LateUpdate()
         {
-            if (cam == null) return;
-            bool on = menu.Visible;
-            // Une image sur deux suffit pour un fond : moitié moins de coût de rendu.
-            cam.enabled = on && (Time.frameCount & 1) == 0;
-            if (!on) return;
+            // Menu principal = menu ouvert ET pas de partie en cours (sinon c'est le menu de pause).
+            bool gameRunning = menu.game != null && menu.game.Round.Running;
+            bool wanted = menu.Visible && !gameRunning;
 
-            clock += Time.deltaTime;
-            if (clock >= shotLength) { clock -= shotLength; index = (index + 1) % shots.Length; }
+            if (wanted && !immersive) Enter();
+            else if (!wanted && immersive) Leave();
+
+            if (immersive) PlayShots();
+            else if (fadeOutAfterReturn > 0)
+            {
+                fadeOutAfterReturn -= Time.unscaledDeltaTime;
+                SetFade(fadeOutAfterReturn / fade);
+            }
+        }
+
+        void Enter()
+        {
+            immersive = true;
+            homePosition = rig.position;
+            homeRotation = rig.rotation;
+            FreezeMovement(true);
+            caption.gameObject.SetActive(true);
+            clock = 0;
+            CutTo(index);
+        }
+
+        // Retour à la place du joueur dans la salle, dans le noir, puis on rallume.
+        void Leave()
+        {
+            immersive = false;
+            rig.SetPositionAndRotation(homePosition, homeRotation);
+            FreezeMovement(false);
+            caption.gameObject.SetActive(false);
+            SetFade(1);
+            fadeOutAfterReturn = fade;
+        }
+
+        void PlayShots()
+        {
+            clock += Time.unscaledDeltaTime;
+            if (clock >= shotLength)
+            {
+                clock -= shotLength;
+                index = (index + 1) % shots.Length;
+                CutTo(index);
+            }
+
+            // Glissement lent et régulier pendant le plan ; la fenêtre du menu suit le joueur.
             var shot = shots[index];
-            float k = Mathf.SmoothStep(0, 1, clock / shotLength);
-            var pos = Vector3.Lerp(shot.fromPos, shot.toPos, k);
-            var look = Vector3.Lerp(shot.fromLook, shot.toLook, k);
-            cam.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(look - pos, Vector3.up));
-            cam.fieldOfView = shot.fov;
+            Vector3 drift = Vector3.Lerp(shot.from, shot.to, clock / shotLength) - shot.from;
+            Vector3 before = rig.position;
+            rig.position = rigAtCut + drift;
+            menu.window.position += rig.position - before;
 
-            float f = Mathf.Clamp01(Mathf.Min(clock, shotLength - clock) / Mathf.Max(.01f, fade));
-            var tint = Color.white * (brightness * f);
-            tint.a = 1;
-            if (screenMat.HasProperty("_BaseColor")) screenMat.SetColor("_BaseColor", tint);
-            else screenMat.color = tint;
-            if (shownIndex != index) { shownIndex = index; caption.text = shot.title; }
-            caption.alpha = .9f * f;
+            // Noir au début et à la fin de chaque plan.
+            float visible = Mathf.Clamp01(Mathf.Min(clock, shotLength - clock) / Mathf.Max(.01f, fade));
+            SetFade(1 - visible);
+        }
+
+        // Changement de plan (pendant le noir) : on tourne puis on déplace le joueur pour que
+        // ses yeux soient au point de départ du plan, tournés vers ce qu'il faut regarder.
+        void CutTo(int shotIndex)
+        {
+            var shot = shots[shotIndex];
+
+            Vector3 wantedDirection = Flat(shot.lookAt - shot.from);
+            Vector3 currentDirection = Flat(eyes.transform.forward);
+            float turn = Vector3.SignedAngle(currentDirection, wantedDirection, Vector3.up);
+            rig.RotateAround(eyes.transform.position, Vector3.up, turn);
+            rig.position += shot.from - eyes.transform.position;
+            rigAtCut = rig.position;
+
+            // Le menu se replace devant les yeux : à 60 cm, un peu plus bas.
+            menu.window.position = eyes.transform.position + wantedDirection * .6f - Vector3.up * .12f;
+            menu.window.rotation = Quaternion.LookRotation(wantedDirection, Vector3.up);
+            caption.text = shot.title;
+        }
+
+        static Vector3 Flat(Vector3 direction)
+        {
+            direction.y = 0;
+            return direction.sqrMagnitude < .0001f ? Vector3.forward : direction.normalized;
+        }
+
+        // Pendant le menu, le joueur ne doit pas tomber ni marcher (il flotte parfois à 50 m de haut).
+        void FreezeMovement(bool freeze)
+        {
+            if (!freeze)
+            {
+                foreach (var body in frozenBodies) if (body != null) body.enabled = true;
+                foreach (var mover in frozenMovement) if (mover != null) mover.enabled = true;
+                frozenBodies.Clear();
+                frozenMovement.Clear();
+                return;
+            }
+
+            foreach (var behaviour in rig.GetComponentsInChildren<Behaviour>())
+            {
+                string type = behaviour.GetType().Name;
+                bool moves = type.Contains("Move") || type.Contains("Turn") || type.Contains("Teleport")
+                    || type.Contains("Locomot") || type.Contains("Climb") || type.Contains("Gravity") || type.Contains("Jump");
+                if (!behaviour.enabled || !moves) continue;
+                behaviour.enabled = false;
+                frozenMovement.Add(behaviour);
+            }
+            foreach (var body in rig.GetComponentsInChildren<CharacterController>())
+            {
+                if (!body.enabled) continue;
+                body.enabled = false;
+                frozenBodies.Add(body);
+            }
         }
 
         void OnDestroy()
         {
-            if (target != null) { target.Release(); Destroy(target); }
+            if (fadeMaterial != null) Destroy(fadeMaterial);
         }
     }
 }
