@@ -187,6 +187,17 @@ namespace NuclearShift
 
         // ─────────────── Lancer une partie ───────────────
 
+        /// <summary>Bouton « MENU PRINCIPAL » du menu de pause : on arrête la partie en cours.</summary>
+        public void AbandonGame()
+        {
+            if (!Round.Running) return;
+            Round.Abandon();
+            DesktopFuse = -1;
+            lastFaultCount = -1;
+            lastRoundIndex = -1;
+            Refresh();
+        }
+
         /// <summary>Appelé par le bouton PRÊT (et JOUER du menu). Renvoie false si l'action n'est pas possible maintenant.</summary>
         public bool Execute(PlantAction action)
         {

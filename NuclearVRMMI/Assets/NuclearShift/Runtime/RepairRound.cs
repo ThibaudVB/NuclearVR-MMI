@@ -214,6 +214,27 @@ namespace NuclearShift
             Phase = RepairPhase.Intermission;
         }
 
+        /// <summary>
+        /// Abandon (retour au menu principal pendant une partie) : plus de partie en cours,
+        /// toutes les pannes disparaissent et les outils reviennent sur le bon réglage.
+        /// </summary>
+        public void Abandon()
+        {
+            if (Journal != null)
+                for (int i = 0; i < JournalInterventions; i++)
+                    Restore((JournalControl)i);
+            Array.Clear(faulty, 0, faulty.Length);
+            ActiveFaults = 0;
+            Won = false;
+            Meltdown = false;
+            Core = 0;
+            JournalRound = 0;
+            ShiftRemaining = RoundDuration;
+            IntermissionRemaining = 0;
+            Paused = false;
+            Phase = RepairPhase.Ready;
+        }
+
         void FinishGame(bool won)
         {
             Won = won;

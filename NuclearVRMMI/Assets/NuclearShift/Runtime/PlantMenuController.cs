@@ -45,6 +45,11 @@ namespace NuclearShift
 
         bool returnToGame; // paramètres ouverts pendant une partie : « Retour » referme le menu
         bool wasRunning;
+
+        // Pendant une partie, QUITTER devient MENU PRINCIPAL : on abandonne la partie au lieu de fermer le jeu.
+        bool abandonMode;
+        TMP_Text quitLabel, confirmLabel, quitQuestion, quitNote;
+        string quitLabelText, confirmLabelText, quitQuestionText, quitNoteText;
         bool startupComplete, openOnNextLateUpdate;
 
         struct Request
@@ -64,9 +69,39 @@ namespace NuclearShift
             if (window != null) window.gameObject.SetActive(false);
             if (accessDock != null) accessDock.SetActive(false);
             RemoveTutorialButton();
+            FindQuitTexts();
 
             // Menu principal immersif (le joueur est placé dans le décor).
             if (GetComponent<PlantMenuBackdrop>() == null) gameObject.AddComponent<PlantMenuBackdrop>().menu = this;
+        }
+
+        // On retient les textes du bouton QUITTER et de la page de confirmation, pour pouvoir
+        // les changer en « MENU PRINCIPAL » pendant une partie, puis les remettre.
+        void FindQuitTexts()
+        {
+            if (window == null) return;
+            foreach (var control in window.GetComponentsInChildren<PlantMenuControl>(true))
+            {
+                if (control.command == PlantMenuCommand.Quit) quitLabel = control.label;
+                if (control.command == PlantMenuCommand.ConfirmQuit) confirmLabel = control.label;
+            }
+            if (quitPage != null)
+            {
+                foreach (var text in quitPage.GetComponentsInChildren<TMP_Text>(true))
+                {
+                    if (text.name == "Question") quitQuestion = text;
+                    if (text.name == "Note") quitNote = text;
+                }
+            }
+            if (quitLabel != null) quitLabelText = quitLabel.text;
+            if (confirmLabel != null) confirmLabelText = confirmLabel.text;
+            if (quitQuestion != null) quitQuestionText = quitQuestion.text;
+            if (quitNote != null) quitNoteText = quitNote.text;
+        }
+
+        static void SetText(TMP_Text text, string value)
+        {
+            if (text != null && value != null) text.text = value;
         }
 
         // Le tutoriel a été retiré du jeu : on cache son bouton et on remonte les boutons du dessous
@@ -279,14 +314,25 @@ namespace NuclearShift
                     break;
 
                 case PlantMenuCommand.Quit:
+                    // Pendant une partie, ce bouton ramène au menu principal (après confirmation).
+                    abandonMode = game != null && game.Round.Running;
                     Show("quit");
                     break;
 
                 case PlantMenuCommand.CancelQuit:
+                    abandonMode = false;
                     OpenHome();
                     break;
 
                 case PlantMenuCommand.ConfirmQuit:
+                    if (abandonMode)
+                    {
+                        // Retour au menu principal : la partie s'arrête, le jeu reste ouvert.
+                        abandonMode = false;
+                        game.AbandonGame();
+                        OpenHome();
+                        break;
+                    }
                     settings.SaveNow();
 #if UNITY_EDITOR
                     UnityEditor.EditorApplication.isPlaying = false;
@@ -308,10 +354,16 @@ namespace NuclearShift
             if (subtitle != null)
             {
                 if (Page == "settings") subtitle.text = "PARAMÈTRES";
-                else if (Page == "quit") subtitle.text = "QUITTER LE JEU ?";
+                else if (Page == "quit") subtitle.text = abandonMode ? "RETOUR AU MENU ?" : "QUITTER LE JEU ?";
                 else if (running) subtitle.text = "PAUSE"; // menu ouvert en pleine partie : le jeu est figé
                 else subtitle.text = "Paf le Réacteur";
             }
+
+            // En partie : QUITTER → MENU PRINCIPAL, et la page de confirmation parle de la partie.
+            SetText(quitLabel, running ? "MENU PRINCIPAL" : quitLabelText);
+            SetText(confirmLabel, abandonMode ? "MENU PRINCIPAL" : confirmLabelText);
+            SetText(quitQuestion, abandonMode ? "Revenir au menu principal ?" : quitQuestionText);
+            SetText(quitNote, abandonMode ? "La partie en cours sera perdue." : quitNoteText);
 
             if (settingsFootnote != null)
             {
