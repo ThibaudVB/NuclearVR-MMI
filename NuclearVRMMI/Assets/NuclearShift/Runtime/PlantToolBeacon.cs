@@ -29,13 +29,16 @@ namespace NuclearShift
         [Tooltip("Parties du dôme qui s'illuminent.")]
         public Renderer[] lenses;
         public Light glow;
-        [HideInInspector] public float glowIntensity = 1.6f; // ancien réglage, remplacé par peakIntensity
-        [Tooltip("Intensité de la lumière rouge au pic de la pulsation.")]
-        public float peakIntensity = 2f;
-        [Tooltip("Portée de la lumière rouge (m) : courte pour rester sur l'outil.")]
-        public float glowRange = .7f;
+        // Anciens réglages (trop forts, la lumière bavait sur le décor), remplacés par lightPeak / lightRange.
+        [HideInInspector] public float glowIntensity = 1.6f;
+        [HideInInspector] public float peakIntensity = 2f;
+        [HideInInspector] public float glowRange = .7f;
         [Tooltip("Émission du dôme au pic (au-delà, le bloom rend la couleur floue).")]
         public float peakEmission = 4f;
+        [Tooltip("Intensité de la lumière rouge projetée autour du gyrophare (faible : elle ne doit pas baver sur le décor).")]
+        public float lightPeak = .6f;
+        [Tooltip("Portée de la lumière rouge (m) : juste l'outil voisin.")]
+        public float lightRange = .32f;
         [Tooltip("Lueur du dôme quand le gyrophare est éteint ou entre deux pulsations.")]
         public float idleEmission = .35f;
         public AudioSource beep;
@@ -91,7 +94,18 @@ namespace NuclearShift
             foreach (var r in GetComponentsInChildren<Renderer>(true))
                 if (r.sharedMaterial != null && r.sharedMaterial.name.StartsWith("Gyrophare_Alarme_Lens") && !dome.Contains(r)) dome.Add(r);
             lenses = dome.ToArray();
-            if (glow != null) { glow.range = glowRange; glow.shadows = LightShadows.None; }
+            if (glow != null)
+            {
+                glow.range = lightRange;
+                glow.shadows = LightShadows.None;
+                // La lumière part du centre du dôme (et non du centre de tout le gyrophare, socle compris).
+                if (lenses.Length > 0)
+                {
+                    var b = lenses[0].bounds;
+                    for (int i = 1; i < lenses.Length; i++) b.Encapsulate(lenses[i].bounds);
+                    glow.transform.position = b.center;
+                }
+            }
             Apply(0);
         }
         void OnDisable() { All.Remove(this); if (beep != null) beep.Stop(); Apply(0); }
@@ -127,8 +141,8 @@ namespace NuclearShift
             if (glow != null)
             {
                 glow.color = color;
-                glow.range = glowRange;
-                glow.intensity = peakIntensity * level;
+                glow.range = lightRange;
+                glow.intensity = lightPeak * level;
                 glow.enabled = alerting && level > .01f;
             }
             if (lenses == null) return;

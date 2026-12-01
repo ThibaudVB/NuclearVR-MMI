@@ -1,81 +1,212 @@
 using TMPro;
 using UnityEngine;
+
 namespace NuclearShift
 {
+    /// <summary>
+    /// L'AMBIANCE ET LES ÉCRANS DE LA SALLE (posé sur « SalleDeControle »).
+    /// - Écrans du pupitre : tension, température du cœur, débit, jauges lumineuses.
+    /// - Voyants des pompes et position des deux clés.
+    /// - Lumières : la salle passe au rouge quand le cœur devient critique (plus de 716 °C).
+    /// - Le jour se lève dehors pendant la partie (soleil, ciel, ambiance).
+    /// - Le téléphone (on peut le décrocher pour couper la sonnerie).
+    /// </summary>
     public sealed class RepairMapSystems : MonoBehaviour
     {
         public RepairGameController game;
-        public TMP_Text tension,temperature,flow,systemStatus;
-        public Renderer[] powerSegments,pressureSegments,screenSegments,pumpLamps,towerLamps;
-        public Light[] roomLights,alarmLights;
+
+        [Header("Écrans")]
+        public TMP_Text tension;
+        public TMP_Text temperature;
+        public TMP_Text flow;
+        public TMP_Text systemStatus;
+        public Renderer[] powerSegments;
+        public Renderer[] pressureSegments;
+        public Renderer[] screenSegments;
+
+        [Header("Voyants et commandes")]
+        public Renderer[] pumpLamps;
+        public Transform[] keys;
+
+        [Header("Lumières")]
+        public Renderer[] towerLamps;
+        public Light[] roomLights;
+        public Light[] alarmLights;
         public Light dayNightSun;
         public Light[] towerFloodlights;
         public Renderer skyPanel;
+
+        [Header("Téléphone")]
         public AudioSource phoneRing;
         public Renderer phoneLamp;
-        public Transform[] keys;
-        float cooling=.65f;
-        public float Cooling => game != null && game.Round.JournalMode ? RepairRound.NotchValue(game.Round.SliderNotch) : cooling;
-        public bool[] KeyTurned {get;private set;}=new bool[2];
-        /// <summary>Set by PlantMeltdown while it drives the lights itself.</summary>
-        public bool LightingOverride {get;set;}
-        float heat=284,age;
-        int lastRound=-1;RepairPhase lastPhase;
-        MaterialPropertyBlock block;
-        public void SetCooling(float v){if(game!=null&&game.Round.JournalMode)game.Round.SetSlider(v);else cooling=Mathf.Clamp01(v);}
-        public void AnswerPhone(){if(phoneRing!=null)phoneRing.Stop();}
+
+        /// <summary>Mis à vrai par la séquence de fusion (PlantDisaster) quand c'est elle qui pilote les lumières.</summary>
+        public bool LightingOverride { get; set; }
+
+        /// <summary>Position du curseur de débit (0..1).</summary>
+        public float Cooling => game != null && game.Round.JournalMode ? RepairRound.NotchValue(game.Round.SliderNotch) : .65f;
+
+        static readonly Color SegmentOn = new Color(.15f, .85f, .35f);
+        static readonly Color SegmentOff = new Color(.035f, .07f, .055f);
+        static readonly Color GaugeOn = new Color(.25f, .75f, .95f);
+        static readonly Color GaugeOff = new Color(.035f, .045f, .05f);
+
+        MaterialPropertyBlock colorBlock;
+        float age;
+
+        public void SetCooling(float value)
+        {
+            if (game != null && game.Round.JournalMode) game.Round.SetSlider(value);
+        }
+
         public void TurnKey(int index)
-        {if(game!=null&&game.Round.JournalMode){game.Round.ToggleJournalKey(index);Refresh();return;}if(game==null||index<0||index>1||game.Round.Phase==RepairPhase.Ready||game.Round.Phase==RepairPhase.Complete)return;if(game.Round.ScramUsed){game.Round.EmergencyScram();return;}KeyTurned[index]=!KeyTurned[index];if(KeyTurned[0]&&KeyTurned[1]&&game.Round.EmergencyScram()&&game.shutdown!=null)game.shutdown.Play();Refresh();}
+        {
+            if (game == null || !game.Round.JournalMode) return;
+            game.Round.ToggleJournalKey(index);
+            Refresh();
+        }
+
+        public void AnswerPhone()
+        {
+            if (phoneRing != null) phoneRing.Stop();
+        }
+
         void Update()
         {
-            if(game==null)return;
-            var r=game.Round;
-            if(!r.JournalMode&&r.Playable&&r.Task==RepairTask.Valve)r.DriftValve(Time.deltaTime*(.009f+(1-Cooling)*.012f));
-            // Partie tablette : même température que la tablette et l'horloge (500 → 800 °C).
-            heat=r.JournalMode||game.UsesTablet?RepairTablet.CoreCelsius(r):Mathf.MoveTowards(heat,Mathf.Lerp(285,1150,r.Core)+r.LeverValue*40-Cooling*30,Time.deltaTime*(r.Meltdown?400:60));
-            if(lastRound!=r.Round||lastPhase!=r.Phase)
-            {
-                if(r.Phase==RepairPhase.Briefing){if(r.Round==0){KeyTurned[0]=KeyTurned[1]=false;cooling=.65f;}if(phoneRing!=null){if(r.Task==RepairTask.Sensors)phoneRing.Play();else phoneRing.Stop();}}
-                if(r.Phase==RepairPhase.Complete)AnswerPhone();lastRound=r.Round;lastPhase=r.Phase;
-            }
-            age+=Time.deltaTime;Refresh();
+            if (game == null) return;
+            if (game.Round.Phase == RepairPhase.Complete) AnswerPhone();
+            age += Time.deltaTime;
+            Refresh();
         }
+
         public void Refresh()
         {
-            if(game==null)return;
-            var r=game.Round;bool active=r.Phase!=RepairPhase.Ready&&r.Phase!=RepairPhase.Complete;
-            bool electricFault=!r.JournalMode&&active&&r.Task==RepairTask.Fuse&&r.Phase!=RepairPhase.Success;
-            // Partie tablette : ce sont les gyrophares des outils qui signalent les pannes ; la salle
-            // ne passe au rouge que lorsque le cœur devient critique.
-            bool critical=active&&!r.Training&&(r.JournalMode?r.Core>.72f:(r.Phase==RepairPhase.Failed||r.Core>.72f||r.Playable&&r.Remaining<5))||r.Meltdown;
-            if(tension!=null)tension.text=electricFault?"0 kV":"400 kV";
-            if(temperature!=null)temperature.SetText("{0:0} °C",heat);
-            if(flow!=null){if(r.JournalMode)flow.SetText("CRAN {0}  •  {1:0.0} m³/s",r.SliderNotch,Cooling*30);else flow.SetText("{0:0.0} m³/s",Cooling*30);}
-            if(systemStatus!=null && game.UsesJournal)systemStatus.SetText("");
-            else if(systemStatus!=null)systemStatus.text=$"DÉBIT {Cooling*100:0} %  •  ORANGE = POSTE À RÉPARER\nCLÉS : {(KeyTurned[0]?"1 ON":"1 OFF")} / {(KeyTurned[1]?"2 ON":"2 OFF")}  •  {(r.ScramUsed?"SCRAM UTILISÉ":"2 CLÉS = SCRAM (une fois)")}";
-            // Partie tablette : pas de zone verte sur les jauges, la bonne valeur est sur la tablette.
-            if(r.JournalMode){Segments(powerSegments,r.LeverValue,-1,-1);Segments(pressureSegments,r.ValveValue,-1,-1);}
-            else{Segments(powerSegments,r.LeverValue,.45f,.60f);Segments(pressureSegments,r.ValveValue,.4f,.65f);}
+            if (game == null) return;
+            var round = game.Round;
 
-            for(int s=0;s<5;s++)for(int k=0;k<10;k++){int index=s*10+k;if(index<screenSegments.Length)Tint(screenSegments[index],k<Mathf.CeilToInt((s==0?(electricFault?0:1):s==1?r.ValveValue:s==2?r.LeverValue:s==3?r.Core:Cooling)*10)?new Color(.15f,.85f,.35f):new Color(.035f,.07f,.055f));}
-            for(int i=0;i<pumpLamps.Length;i++)Tint(pumpLamps[i],!r.IsPumpOn(i)?(r.JournalMode?new Color(.025f,.11f,.05f):new Color(1,.48f,.04f)):new Color(.1f,.7f,.25f));
-            for(int i=0;i<keys.Length;i++)if(keys[i]!=null)keys[i].localRotation=Quaternion.Euler(0,(r.JournalMode?r.KeyFlat(i):KeyTurned[i])?90:0,0);
-            if(!LightingOverride)
-            {
-                foreach(var l in alarmLights)if(l!=null){l.enabled=critical;l.intensity=1.8f+Mathf.Sin(age*(r.Core>.85f?9:5))*.6f;}
-                foreach(var l in roomLights)if(l!=null)l.intensity=critical?.45f:2.5f;
-            }
-            foreach(var lamp in towerLamps)Tint(lamp,critical?new Color(1,.05f,.02f):new Color(.65f,.75f,.95f));
-            if(phoneLamp!=null)Tint(phoneLamp,phoneRing!=null&&phoneRing.isPlaying&&Mathf.Sin(age*9)>0?new Color(1,.08f,.03f):new Color(.13f,.03f,.02f));
-            float dawn=r.Training||r.Meltdown?0:Mathf.SmoothStep(0,1,r.Phase==RepairPhase.Complete&&r.Won?1:Mathf.InverseLerp(.4f,1,r.JournalMode?r.ShiftProgress:1-r.ShiftRemaining/RepairRound.ShiftDuration));
-            if(dayNightSun!=null){dayNightSun.intensity=Mathf.Lerp(.35f,1.1f,dawn);dayNightSun.color=Color.Lerp(new Color(.5f,.65f,1),new Color(1,.73f,.45f),dawn);}
-            if(skyPanel!=null)Tint(skyPanel,Color.Lerp(new Color(.008f,.014f,.035f),new Color(.55f,.25f,.12f),dawn));
-            if(!LightingOverride)RenderSettings.ambientLight=Color.Lerp(new Color(.16f,.20f,.27f),new Color(.40f,.34f,.30f),dawn);
-            if(!LightingOverride)foreach(var light in towerFloodlights)if(light!=null){light.color=critical?new Color(1,.045f,.02f):new Color(.8f,.88f,1);light.intensity=Mathf.Lerp(75,5,dawn);}
+            UpdateScreens(round);
+            UpdateSegments(round);
+            UpdateLampsAndKeys(round);
+            UpdateLights(round);
+            UpdateDawn(round);
         }
-        void Segments(Renderer[] array,float value,float low,float high)
-        {if(low<0){for(int i=0;i<array.Length;i++)Tint(array[i],i<=Mathf.RoundToInt(value*(array.Length-1))?new Color(.25f,.75f,.95f):new Color(.035f,.045f,.05f));return;}
-         for(int i=0;i<array.Length;i++){float level=(i+.5f)/array.Length;Color c=level>=low&&level<=high?new Color(.1f,.85f,.28f):level>high?new Color(.95f,.20f,.04f):new Color(.85f,.55f,.07f);Tint(array[i],i<=Mathf.RoundToInt(value*(array.Length-1))?c:level>=low&&level<=high?new Color(.04f,.19f,.08f):new Color(.035f,.045f,.04f));}}
-        void Tint(Renderer renderer,Color c){if(renderer==null)return;if(block==null)block=new MaterialPropertyBlock();renderer.GetPropertyBlock(block);block.SetColor("_BaseColor",c);block.SetColor("_EmissionColor",c*.7f);renderer.SetPropertyBlock(block);}
+
+        void UpdateScreens(RepairRound round)
+        {
+            if (tension != null) tension.text = "400 kV";
+            if (temperature != null) temperature.SetText("{0:0} °C", RepairTablet.CoreCelsius(round));
+            if (flow != null) flow.SetText("CRAN {0}  •  {1:0.0} m³/s", round.SliderNotch, Cooling * 30);
+            if (systemStatus != null) systemStatus.SetText("");
+        }
+
+        void UpdateSegments(RepairRound round)
+        {
+            // Jauges de puissance et de pression : on allume autant de segments que la valeur (pas de zone verte :
+            // la bonne valeur est sur la tablette).
+            FillGauge(powerSegments, round.LeverValue);
+            FillGauge(pressureSegments, round.ValveValue);
+
+            // Barres des 5 petits écrans : alimentation, pression, puissance, cœur, débit (10 segments chacune).
+            float[] values = { 1, round.ValveValue, round.LeverValue, round.Core, Cooling };
+            for (int screen = 0; screen < 5; screen++)
+            {
+                int lit = Mathf.CeilToInt(values[screen] * 10);
+                for (int k = 0; k < 10; k++)
+                {
+                    int index = screen * 10 + k;
+                    if (index < screenSegments.Length) Tint(screenSegments[index], k < lit ? SegmentOn : SegmentOff);
+                }
+            }
+        }
+
+        void FillGauge(Renderer[] segments, float value)
+        {
+            int last = Mathf.RoundToInt(value * (segments.Length - 1));
+            for (int i = 0; i < segments.Length; i++)
+                Tint(segments[i], i <= last ? GaugeOn : GaugeOff);
+        }
+
+        void UpdateLampsAndKeys(RepairRound round)
+        {
+            for (int i = 0; i < pumpLamps.Length; i++)
+            {
+                // Avant la première partie, les voyants restent verts.
+                bool up = !round.JournalMode || round.IsPumpOn(i);
+                Tint(pumpLamps[i], up ? new Color(.1f, .7f, .25f) : new Color(.025f, .11f, .05f));
+            }
+
+            for (int i = 0; i < keys.Length; i++)
+            {
+                if (keys[i] == null) continue;
+                bool flat = round.JournalMode && round.KeyFlat(i);
+                keys[i].localRotation = Quaternion.Euler(0, flat ? 90 : 0, 0);
+            }
+
+            // Le voyant du téléphone clignote en rouge pendant qu'il sonne.
+            if (phoneLamp != null)
+            {
+                bool ringing = phoneRing != null && phoneRing.isPlaying && Mathf.Sin(age * 9) > 0;
+                Tint(phoneLamp, ringing ? new Color(1, .08f, .03f) : new Color(.13f, .03f, .02f));
+            }
+        }
+
+        // Au-delà de 72 % de chaleur (environ 716 °C), la salle passe en éclairage d'alarme rouge.
+        void UpdateLights(RepairRound round)
+        {
+            bool critical = (round.Running && !round.Training && round.Core > .72f) || round.Meltdown;
+
+            foreach (var lamp in towerLamps)
+                Tint(lamp, critical ? new Color(1, .05f, .02f) : new Color(.65f, .75f, .95f));
+
+            if (LightingOverride) return;
+
+            float pulseSpeed = round.Core > .85f ? 9 : 5;
+            foreach (var light in alarmLights)
+            {
+                if (light == null) continue;
+                light.enabled = critical;
+                light.intensity = 1.8f + Mathf.Sin(age * pulseSpeed) * .6f;
+            }
+            foreach (var light in roomLights)
+                if (light != null) light.intensity = critical ? .45f : 2.5f;
+        }
+
+        // Dehors, l'aube arrive pendant la deuxième moitié de la partie.
+        void UpdateDawn(RepairRound round)
+        {
+            float dawn;
+            if (round.Training || round.Meltdown) dawn = 0;
+            else if (round.Phase == RepairPhase.Complete && round.Won) dawn = 1;
+            else dawn = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.4f, 1, round.ShiftProgress));
+
+            if (dayNightSun != null)
+            {
+                dayNightSun.intensity = Mathf.Lerp(.35f, 1.1f, dawn);
+                dayNightSun.color = Color.Lerp(new Color(.5f, .65f, 1), new Color(1, .73f, .45f), dawn);
+            }
+            if (skyPanel != null) Tint(skyPanel, Color.Lerp(new Color(.008f, .014f, .035f), new Color(.55f, .25f, .12f), dawn));
+
+            if (LightingOverride) return;
+            RenderSettings.ambientLight = Color.Lerp(new Color(.16f, .20f, .27f), new Color(.40f, .34f, .30f), dawn);
+
+            bool critical = (round.Running && !round.Training && round.Core > .72f) || round.Meltdown;
+            foreach (var light in towerFloodlights)
+            {
+                if (light == null) continue;
+                light.color = critical ? new Color(1, .045f, .02f) : new Color(.8f, .88f, 1);
+                light.intensity = Mathf.Lerp(75, 5, dawn);
+            }
+        }
+
+        // Change la couleur d'un objet sans créer de nouveau matériau (plus léger pour le casque).
+        void Tint(Renderer target, Color color)
+        {
+            if (target == null) return;
+            if (colorBlock == null) colorBlock = new MaterialPropertyBlock();
+            target.GetPropertyBlock(colorBlock);
+            colorBlock.SetColor("_BaseColor", color);
+            colorBlock.SetColor("_EmissionColor", color * .7f);
+            target.SetPropertyBlock(colorBlock);
+        }
     }
 }

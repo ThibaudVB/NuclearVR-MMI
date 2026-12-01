@@ -1,1 +1,0 @@
-Origin: (0.00, 0.00, -0.12) Camera: (0.00, 1.65, -0.12) Camera local: (0.00, 0.00, 0.00) Floor offset: (0.00, 1.65, 0.00) Origin mode: Unknown
