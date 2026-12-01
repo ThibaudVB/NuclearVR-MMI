@@ -28,11 +28,17 @@ namespace NuclearShift.Editor
         static void Menu()
         {
             var game = Object.FindAnyObjectByType<RepairGameController>(FindObjectsInactive.Include);
-            if (game == null) { Debug.LogError("Ouvre la scène NuclearPlant."); return; }
+            if (game == null)
+            {
+                Debug.LogError("Ouvre la scène NuclearPlant.");
+                return;
+            }
             Install(game);
             EditorSceneManager.MarkSceneDirty(game.gameObject.scene);
         }
 
+        // Installe la séquence si elle manque ou si sa version est ancienne.
+        // Si Unity est occupé (Play, compilation...), on réessaie plus tard.
         static void Check()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling || EditorApplication.isUpdating)
@@ -91,7 +97,11 @@ namespace NuclearShift.Editor
         {
             string path = Folder + "/" + name + ".mat";
             var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (mat == null) { mat = new Material(Shader.Find(shader)); AssetDatabase.CreateAsset(mat, path); }
+            if (mat == null)
+            {
+                mat = new Material(Shader.Find(shader));
+                AssetDatabase.CreateAsset(mat, path);
+            }
             mat.shader = Shader.Find(shader);
             return mat;
         }
