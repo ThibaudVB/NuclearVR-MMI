@@ -4,21 +4,36 @@ using UnityEngine.XR.Interaction.Toolkit.Interactables;
 
 namespace NuclearShift
 {
+    /// <summary>
+    /// Petite vibration dans la manette quand on appuie sur un bouton.
+    /// (Les interrupteurs qu'on bascule physiquement vibrent déjà d'eux-mêmes : on les saute.)
+    /// </summary>
     [RequireComponent(typeof(XRSimpleInteractable))]
     public sealed class PlantMechanicalPressFeedback : MonoBehaviour
     {
-        [Range(0,1)] public float gain=.7f;
+        [Tooltip("Force de la vibration.")]
+        [Range(0, 1)] public float gain = .7f;
+
         XRSimpleInteractable interaction;
         PlantMechanicalSwitch toggle;
-        float next;
-        void Awake(){interaction=GetComponent<XRSimpleInteractable>();toggle=GetComponent<PlantMechanicalSwitch>();}
-        void OnEnable(){interaction.selectEntered.AddListener(Press);}
-        void OnDisable(){interaction.selectEntered.RemoveListener(Press);}
-        void Press(SelectEnterEventArgs args)
+        float nextPulse;
+
+        void Awake()
         {
-            if(toggle!=null&&toggle.UsesPhysicalInput(args.interactorObject)||Time.unscaledTime<next)return;
-            next=Time.unscaledTime+.12f;
-            PlantMechanicalHaptics.Pulse(args.interactorObject,gain*.36f,.025f);
+            interaction = GetComponent<XRSimpleInteractable>();
+            toggle = GetComponent<PlantMechanicalSwitch>();
+        }
+
+        void OnEnable() => interaction.selectEntered.AddListener(OnPress);
+
+        void OnDisable() => interaction.selectEntered.RemoveListener(OnPress);
+
+        void OnPress(SelectEnterEventArgs args)
+        {
+            if (toggle != null && toggle.UsesPhysicalInput(args.interactorObject)) return;
+            if (Time.unscaledTime < nextPulse) return;
+            nextPulse = Time.unscaledTime + .12f;
+            PlantMechanicalHaptics.Pulse(args.interactorObject, gain * .36f, .025f);
         }
     }
 }

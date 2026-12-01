@@ -1,7 +1,12 @@
 using UnityEngine;
+
 namespace NuclearShift
 {
-    // The lower grip moves the complete display with position and orientation following the hand.
+    /// <summary>
+    /// ÉTIQUETTE « ÉCRAN DÉPLAÇABLE ».
+    /// Ce script ne fait rien tout seul : il marque l'écran qu'on peut attraper et déplacer.
+    /// PlantPhysicalProp le laisse alors flotter là où on le lâche,
+    /// et PlantDesktopPointer permet de le déplacer à la souris.
+    /// </summary>
     public sealed class RepairMovableMonitor : MonoBehaviour { }
 }
-

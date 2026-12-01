@@ -2,9 +2,12 @@ using UnityEngine;
 
 namespace NuclearShift
 {
-    // Lecteur de la radio : plusieurs pistes, piste précédente / suivante, sourdine.
-    // Le son passe par l'AudioSource Unity du même objet. Les boutons sont des XRSimpleInteractable
-    // (+ XRPokeFilter) dont l'événement "Select Entered" appelle Previous / ToggleMute / Next.
+    /// <summary>
+    /// LA RADIO DU POSTE : plusieurs musiques, piste précédente / suivante, sourdine, volume.
+    /// Les trois boutons (XRSimpleInteractable) appellent Previous / ToggleMute / Next
+    /// via leur événement « Select Entered » réglé dans la scène.
+    /// À la fin d'une piste, on passe à la suivante (et après la dernière, on revient à la première).
+    /// </summary>
     [RequireComponent(typeof(AudioSource))]
     public sealed class RadioPlayer : MonoBehaviour
     {
@@ -20,25 +23,32 @@ namespace NuclearShift
         [Tooltip("Direction d'enfoncement des boutons, dans le repère local de la radio.")]
         public Vector3 pressDirection = Vector3.forward;
         public float buttonTravel = .005f;
+        [Tooltip("Aiguille du cadran : sa position montre la piste en cours.")]
         public Transform needle;
         [Tooltip("Positions locales (dans le parent de l'aiguille) pour la première et la dernière piste.")]
         public Vector3 needleFirst, needleLast;
+        [Tooltip("Voyant allumé quand le son n'est pas coupé.")]
         public Renderer led;
 
         AudioSource source;
         int index;
         bool muted, started;
         float lastPress = -10;
-        Transform pressed; float releaseAt; Vector3 pressedRest;
 
-        public int Track => index;
-        public bool Muted => muted;
-        public float Volume => source!=null?source.volume:GetComponent<AudioSource>().volume;
+        // Bouton sans PlantButtonStroke : on l'enfonce nous-mêmes un court instant.
+        Transform pressedButton;
+        Vector3 pressedButtonRest;
+        float releaseAt;
+
+        int Count => tracks != null ? tracks.Length : 0;
+
+        public float Volume => source != null ? source.volume : GetComponent<AudioSource>().volume;
+
         public void SetVolume(float value)
         {
-            if(float.IsNaN(value)||float.IsInfinity(value))return;
-            if(source==null)source=GetComponent<AudioSource>();
-            source.volume=Mathf.Clamp01(value);
+            if (float.IsNaN(value) || float.IsInfinity(value)) return;
+            if (source == null) source = GetComponent<AudioSource>();
+            source.volume = Mathf.Clamp01(value);
         }
 
         void Awake()
@@ -46,16 +56,17 @@ namespace NuclearShift
             source = GetComponent<AudioSource>();
             source.playOnAwake = false;
             source.loop = false;
-            AttachButtonIcons(previousButton);
-            AttachButtonIcons(muteButton);
-            AttachButtonIcons(nextButton);
+            MoveIconsOntoCap(previousButton);
+            MoveIconsOntoCap(muteButton);
+            MoveIconsOntoCap(nextButton);
         }
 
-        static void AttachButtonIcons(Transform button)
+        // Les petits pictos (▶, ◀...) doivent descendre avec le capuchon du bouton.
+        static void MoveIconsOntoCap(Transform button)
         {
-            if (button == null || !button.TryGetComponent<PlantButtonStroke>(out var stroke) ||
-                stroke.cap == null || stroke.cap == button)
-                return;
+            if (button == null) return;
+            if (!button.TryGetComponent<PlantButtonStroke>(out var stroke)) return;
+            if (stroke.cap == null || stroke.cap == button) return;
 
             string iconPrefix = button.name + "_Icon";
             for (int i = button.childCount - 1; i >= 0; i--)
@@ -73,10 +84,16 @@ namespace NuclearShift
             Play(Mathf.Clamp(startTrack, 0, Count - 1));
         }
 
-        int Count => tracks != null ? tracks.Length : 0;
+        public void Next()
+        {
+            if (Accept(nextButton)) Play((index + 1) % Count);
+        }
 
-        public void Next() { if (Accept(nextButton)) Play((index + 1) % Count); }
-        public void Previous() { if (Accept(previousButton)) Play((index - 1 + Count) % Count); }
+        public void Previous()
+        {
+            if (Accept(previousButton)) Play((index - 1 + Count) % Count);
+        }
+
         public void ToggleMute()
         {
             if (!Accept(muteButton)) return;
@@ -85,7 +102,7 @@ namespace NuclearShift
             Refresh();
         }
 
-        // Pour la souris en mode PC (PlantDesktopPointer).
+        /// <summary>Clic souris (PlantDesktopPointer) : on cherche quel bouton a été touché.</summary>
         public void PressButton(Transform hit)
         {
             if (hit == null) return;
@@ -94,13 +111,17 @@ namespace NuclearShift
             else if (nextButton != null && hit.IsChildOf(nextButton)) Next();
         }
 
+        // Un appui toutes les 0,3 s au maximum. Joue le clic et l'animation du bouton.
         bool Accept(Transform button)
         {
-            if (Count == 0 || Time.unscaledTime - lastPress < .3f) return false;
+            if (Count == 0) return false;
+            if (Time.unscaledTime - lastPress < .3f) return false;
             lastPress = Time.unscaledTime;
-            Animate(button);
-            PlantVisualFeedback.Report(button!=null?button:transform,PlantFeedbackResult.Accepted);
-            PlantFeedbackAudio.Play(PlantFeedbackAudio.Cue.Radio,button!=null?button:transform,.8f);
+
+            AnimateButton(button);
+            var where = button != null ? button : transform;
+            PlantVisualFeedback.Report(where, PlantFeedbackResult.Accepted);
+            PlantFeedbackAudio.Play(PlantFeedbackAudio.Cue.Radio, where, .8f);
             return true;
         }
 
@@ -115,38 +136,49 @@ namespace NuclearShift
             Refresh();
         }
 
+        // Aiguille du cadran + voyant.
         void Refresh()
         {
             if (needle != null && Count > 0)
-                needle.localPosition = Vector3.Lerp(needleFirst, needleLast, Count == 1 ? 0 : (float)index / (Count - 1));
+            {
+                float progress = Count == 1 ? 0 : (float)index / (Count - 1);
+                needle.localPosition = Vector3.Lerp(needleFirst, needleLast, progress);
+            }
             if (led != null) led.enabled = !muted;
         }
 
-        void Animate(Transform button)
+        void AnimateButton(Transform button)
         {
             if (button == null) return;
-            var stroke=button.GetComponent<PlantButtonStroke>();
-            if(stroke!=null){stroke.Pulse();return;}
-            Release();
-            pressed = button;
-            pressedRest = button.localPosition;
-            Vector3 world = transform.TransformDirection(pressDirection.normalized) * buttonTravel;
-            button.localPosition += button.parent != null ? button.parent.InverseTransformVector(world) : world;
+
+            var stroke = button.GetComponent<PlantButtonStroke>();
+            if (stroke != null)
+            {
+                stroke.Pulse();
+                return;
+            }
+
+            ReleaseButton();
+            pressedButton = button;
+            pressedButtonRest = button.localPosition;
+            Vector3 push = transform.TransformDirection(pressDirection.normalized) * buttonTravel;
+            button.localPosition += button.parent != null ? button.parent.InverseTransformVector(push) : push;
             releaseAt = Time.unscaledTime + .15f;
         }
 
-        void Release()
+        void ReleaseButton()
         {
-            if (pressed != null) pressed.localPosition = pressedRest;
-            pressed = null;
+            if (pressedButton != null) pressedButton.localPosition = pressedButtonRest;
+            pressedButton = null;
         }
 
         void Update()
         {
-            if (pressed != null && Time.unscaledTime >= releaseAt) Release();
+            if (pressedButton != null && Time.unscaledTime >= releaseAt) ReleaseButton();
+
             // Fin de piste : on enchaîne sur la suivante (la sourdine ne coupe pas la lecture).
-            if (started && Count > 0 && !source.isPlaying && Application.isFocused && !AudioListener.pause)
-                Play((index + 1) % Count);
+            bool trackEnded = started && Count > 0 && !source.isPlaying;
+            if (trackEnded && Application.isFocused && !AudioListener.pause) Play((index + 1) % Count);
         }
     }
 }

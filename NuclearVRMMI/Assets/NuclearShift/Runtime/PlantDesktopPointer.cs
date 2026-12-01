@@ -4,67 +4,164 @@ using UnityEngine.XR;
 
 namespace NuclearShift
 {
+    /// <summary>
+    /// JOUER À LA SOURIS (sans casque, dans la vue Game de Unity).
+    /// - Clic sur un bouton, une flèche de la tablette, un fusible, la radio... : comme un appui.
+    /// - Clic maintenu sur le levier, la vanne ou le curseur, puis glisser vers le haut / le bas.
+    /// - Clic maintenu sur l'écran mobile : on le déplace.
+    /// Le cercle d'aide (PlantVisualFeedback) suit aussi la souris.
+    /// </summary>
     public sealed class PlantDesktopPointer : MonoBehaviour
     {
         public Camera playerCamera;
-        RepairGameController playerRepairs;
-        void Start() => playerRepairs = FindAnyObjectByType<RepairGameController>();
-        PlantLever dragging;
-        RepairValve turning;
-        RepairFlowSlider sliding;
-        PlantVisualFeedback visualHover;
-        PlantMenuControl menuHover;
-        float initialY, initialValue; Transform movingMonitor; Plane monitorPlane; Vector3 monitorOffset;
-        void OnDisable(){if(visualHover!=null)visualHover.SetDesktopInteraction(false,false);visualHover=null;if(menuHover!=null)menuHover.SetDesktopHover(false);menuHover=null;}
+
+        // Combien de pixels de souris pour parcourir toute la course d'une commande.
+        const float LeverPixels = 220, ValvePixels = 300, SliderPixels = 220;
+        const float MaxReach = 12; // distance maximale du clic (m)
+
+        RepairGameController game;
+        PlantLever draggedLever;
+        RepairValve turnedValve;
+        RepairFlowSlider draggedSlider;
+        Transform movedMonitor;
+        Plane monitorPlane;
+        Vector3 monitorOffset;
+        float mouseStartY, valueAtStart;
+
+        PlantVisualFeedback hoveredFeedback;
+        PlantMenuControl hoveredMenuButton;
+
+        void Start() => game = FindAnyObjectByType<RepairGameController>();
+
+        void OnDisable()
+        {
+            if (hoveredFeedback != null) hoveredFeedback.SetDesktopInteraction(false, false);
+            hoveredFeedback = null;
+            if (hoveredMenuButton != null) hoveredMenuButton.SetDesktopHover(false);
+            hoveredMenuButton = null;
+        }
+
         void Update()
         {
-            // Keep the PC fallback usable in the Unity Game view even with Quest Link connected.
-            if ((XRSettings.isDeviceActive && !Application.isEditor) || playerCamera == null || Mouse.current == null) return;
+            // Dans un vrai casque (hors éditeur), la souris ne sert pas.
+            bool headsetBuild = XRSettings.isDeviceActive && !Application.isEditor;
             var mouse = Mouse.current;
-            var menuTarget=PlantMenuControl.FromRay(playerCamera.ScreenPointToRay(mouse.position.ReadValue()));
-            if(menuTarget!=menuHover){if(menuHover!=null)menuHover.SetDesktopHover(false);menuHover=menuTarget;}
-            if(menuHover!=null)menuHover.SetDesktopHover(true);
-            if(PlantMenuController.Current!=null&&PlantMenuController.Current.Visible){dragging=null;turning=null;sliding=null;movingMonitor=null;if(visualHover!=null)visualHover.SetDesktopInteraction(false,false);visualHover=null;}
-            if(mouse.leftButton.wasPressedThisFrame&&menuTarget!=null){menuTarget.Press();return;}
-            if(PlantMenuController.Current!=null&&PlantMenuController.Current.Visible)return;
-            if (mouse.leftButton.wasPressedThisFrame)
+            if (headsetBuild || playerCamera == null || mouse == null) return;
+
+            Vector2 mousePosition = mouse.position.ReadValue();
+            Ray ray = playerCamera.ScreenPointToRay(mousePosition);
+
+            if (HandleMenu(mouse, ray)) return;
+
+            if (mouse.leftButton.wasPressedThisFrame && Physics.Raycast(ray, out var hit, MaxReach))
+                Click(hit, mousePosition.y);
+
+            if (mouse.leftButton.isPressed) Drag(ray, mousePosition.y);
+
+            if (mouse.leftButton.wasReleasedThisFrame) StopDragging();
+
+            UpdateHoverFeedback(mouse, ray);
+        }
+
+        // Le menu passe avant tout : s'il est ouvert, on ne touche pas au pupitre.
+        bool HandleMenu(Mouse mouse, Ray ray)
+        {
+            var menuButton = PlantMenuControl.FromRay(ray);
+            if (menuButton != hoveredMenuButton)
             {
-                Ray ray = playerCamera.ScreenPointToRay(mouse.position.ReadValue());
-                if (Physics.Raycast(ray, out var hit, 12))
-                {
-                    if (playerRepairs != null && playerRepairs.TryDesktopJournalSlot(hit.collider)) return;
-                    var monitor=hit.collider.GetComponentInParent<RepairMovableMonitor>();if(monitor!=null){movingMonitor=monitor.transform;monitorPlane=new Plane(-playerCamera.transform.forward,hit.point);monitorOffset=movingMonitor.position-hit.point;}
-                    var tab=hit.collider.GetComponentInParent<RepairNotebookTab>();if(tab!=null)tab.Press();
-                    var button = hit.collider.GetComponentInParent<PlantPushButton>();
-                    if (button != null) button.Press();
-                    var input = hit.collider.GetComponentInParent<RepairInputButton>();
-                    if(input!=null)input.Press();
-                    var auxiliary=hit.collider.GetComponentInParent<RepairAuxButton>();if(auxiliary!=null)auxiliary.Press();
-                    var radio=hit.collider.GetComponentInParent<RadioPlayer>();if(radio!=null)radio.PressButton(hit.collider.transform);
-                    var phone=hit.collider.GetComponentInParent<RepairPhoneReceiver>();if(phone!=null)phone.systems.AnswerPhone();
-                    sliding=hit.collider.GetComponentInParent<RepairFlowSlider>();if(sliding!=null){initialY=mouse.position.ReadValue().y;initialValue=sliding.Value;}
-                    var fuse=hit.collider.GetComponentInParent<RepairFuse>();
-                    if(fuse!=null)fuse.game.PickFuse(fuse.color);
-                    turning=hit.collider.GetComponentInParent<RepairValve>();
-                    if(turning!=null){initialY=mouse.position.ReadValue().y;initialValue=turning.Value;}
-                    dragging = hit.collider.GetComponentInParent<PlantLever>();
-                    if (dragging != null) { initialY = mouse.position.ReadValue().y; initialValue = dragging.Value; }
-                }
+                if (hoveredMenuButton != null) hoveredMenuButton.SetDesktopHover(false);
+                hoveredMenuButton = menuButton;
             }
-            if(movingMonitor!=null&&mouse.leftButton.isPressed){var ray=playerCamera.ScreenPointToRay(mouse.position.ReadValue());if(monitorPlane.Raycast(ray,out float distance))movingMonitor.position=ray.GetPoint(distance)+monitorOffset;}
-            if (dragging != null && mouse.leftButton.isPressed)
-                dragging.SetValue(initialValue + (mouse.position.ReadValue().y - initialY) / 220f);
-            if(turning!=null&&mouse.leftButton.isPressed)turning.SetValue(initialValue+(mouse.position.ReadValue().y-initialY)/300f);
-            if(sliding!=null&&mouse.leftButton.isPressed)sliding.SetValue(initialValue+(mouse.position.ReadValue().y-initialY)/220f);
-            if (mouse.leftButton.wasReleasedThisFrame) {dragging = null;turning=null;sliding=null;movingMonitor=null;}
-            Transform visualTarget=null;
-            if(mouse.leftButton.isPressed){if(dragging!=null)visualTarget=dragging.transform;else if(turning!=null)visualTarget=turning.transform;else if(sliding!=null)visualTarget=sliding.transform;else if(movingMonitor!=null)visualTarget=movingMonitor;}
-            if(visualTarget==null&&Physics.Raycast(playerCamera.ScreenPointToRay(mouse.position.ReadValue()),out var visualHit,12))visualTarget=visualHit.collider.transform;
-            var next=PlantVisualFeedback.Resolve(visualTarget);
-            if(visualHover!=next&&visualHover!=null)visualHover.SetDesktopInteraction(false,false);
-            visualHover=next;if(visualHover!=null)visualHover.SetDesktopInteraction(true,mouse.leftButton.isPressed);
+            if (hoveredMenuButton != null) hoveredMenuButton.SetDesktopHover(true);
+
+            bool menuOpen = PlantMenuController.Current != null && PlantMenuController.Current.Visible;
+            if (menuOpen)
+            {
+                StopDragging();
+                if (hoveredFeedback != null) hoveredFeedback.SetDesktopInteraction(false, false);
+                hoveredFeedback = null;
+            }
+
+            if (mouse.leftButton.wasPressedThisFrame && menuButton != null)
+            {
+                menuButton.Press();
+                return true;
+            }
+            return menuOpen;
+        }
+
+        void Click(RaycastHit hit, float mouseY)
+        {
+            var target = hit.collider;
+
+            // Emplacement de fusible avec un fusible « tenu » : on le pose.
+            if (game != null && game.TryDesktopJournalSlot(target)) return;
+
+            var monitor = target.GetComponentInParent<RepairMovableMonitor>();
+            if (monitor != null)
+            {
+                movedMonitor = monitor.transform;
+                monitorPlane = new Plane(-playerCamera.transform.forward, hit.point);
+                monitorOffset = movedMonitor.position - hit.point;
+            }
+
+            target.GetComponentInParent<RepairNotebookTab>()?.Press();
+            target.GetComponentInParent<PlantPushButton>()?.Press();
+            target.GetComponentInParent<RepairInputButton>()?.Press();
+            target.GetComponentInParent<RepairAuxButton>()?.Press();
+
+            var radio = target.GetComponentInParent<RadioPlayer>();
+            if (radio != null) radio.PressButton(target.transform);
+
+            var fuse = target.GetComponentInParent<RepairFuse>();
+            if (fuse != null) fuse.game.PickFuse(fuse.color);
+
+            // Commandes qu'on fait glisser : on retient la valeur et la hauteur de la souris au départ.
+            mouseStartY = mouseY;
+            draggedSlider = target.GetComponentInParent<RepairFlowSlider>();
+            if (draggedSlider != null) valueAtStart = draggedSlider.Value;
+            turnedValve = target.GetComponentInParent<RepairValve>();
+            if (turnedValve != null) valueAtStart = turnedValve.Value;
+            draggedLever = target.GetComponentInParent<PlantLever>();
+            if (draggedLever != null) valueAtStart = draggedLever.Value;
+        }
+
+        void Drag(Ray ray, float mouseY)
+        {
+            float moved = mouseY - mouseStartY;
+
+            if (movedMonitor != null && monitorPlane.Raycast(ray, out float distance))
+                movedMonitor.position = ray.GetPoint(distance) + monitorOffset;
+            if (draggedLever != null) draggedLever.SetValue(valueAtStart + moved / LeverPixels);
+            if (turnedValve != null) turnedValve.SetValue(valueAtStart + moved / ValvePixels);
+            if (draggedSlider != null) draggedSlider.SetValue(valueAtStart + moved / SliderPixels);
+        }
+
+        void StopDragging()
+        {
+            draggedLever = null;
+            turnedValve = null;
+            draggedSlider = null;
+            movedMonitor = null;
+        }
+
+        // Cercle d'aide sur la commande visée (ou tenue) par la souris.
+        void UpdateHoverFeedback(Mouse mouse, Ray ray)
+        {
+            Transform target = null;
+            if (mouse.leftButton.isPressed)
+            {
+                if (draggedLever != null) target = draggedLever.transform;
+                else if (turnedValve != null) target = turnedValve.transform;
+                else if (draggedSlider != null) target = draggedSlider.transform;
+                else if (movedMonitor != null) target = movedMonitor;
+            }
+            if (target == null && Physics.Raycast(ray, out var hit, MaxReach)) target = hit.collider.transform;
+
+            var next = PlantVisualFeedback.Resolve(target);
+            if (hoveredFeedback != next && hoveredFeedback != null) hoveredFeedback.SetDesktopInteraction(false, false);
+            hoveredFeedback = next;
+            if (hoveredFeedback != null) hoveredFeedback.SetDesktopInteraction(true, mouse.leftButton.isPressed);
         }
     }
 }
-
-

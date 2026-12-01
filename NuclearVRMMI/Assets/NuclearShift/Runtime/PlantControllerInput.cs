@@ -6,35 +6,46 @@ using UnityEngine.XR.Interaction.Toolkit.Interactors;
 namespace NuclearShift
 {
     /// <summary>
-    /// Manettes Meta : la gâchette sélectionne (au lieu de la poignée) et le rayon peut manipuler
-    /// les outils à distance tant que le repère de sélection est dessus. Les mains restent au toucher / pincer.
+    /// MANETTES META QUEST : on attrape avec la GÂCHETTE (index) au lieu du bouton de poignée.
+    /// Au lancement de la scène, on remplace l'entrée « sélection » de chaque manette
+    /// par l'entrée de la gâchette. Les mains suivies, elles, gardent le toucher / pincer.
     /// </summary>
     public static class PlantControllerInput
     {
-        /// <summary>Vrai si l'interacteur appartient à une manette (pas à une main suivie).</summary>
+        /// <summary>Vrai si l'interacteur appartient à une manette (et pas à une main suivie).</summary>
         public static bool IsController(IXRInteractor actor)
         {
-            if (actor == null || (actor is Object unityActor && unityActor == null)) return false;
-            var t = actor.transform;
-            if (t == null) return false;
-            var modality = t.GetComponentInParent<XRInputModalityManager>(true);
+            if (actor == null) return false;
+            if (actor is Object unityObject && unityObject == null) return false; // objet détruit
+
+            var hand = actor.transform;
+            if (hand == null) return false;
+
+            var modality = hand.GetComponentInParent<XRInputModalityManager>(true);
             if (modality == null) return false;
-            return modality.leftController != null && t.IsChildOf(modality.leftController.transform) ||
-                   modality.rightController != null && t.IsChildOf(modality.rightController.transform);
+
+            bool inLeft = modality.leftController != null && hand.IsChildOf(modality.leftController.transform);
+            bool inRight = modality.rightController != null && hand.IsChildOf(modality.rightController.transform);
+            return inLeft || inRight;
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void UseTriggerToSelect()
         {
-            // Inclut les manettes encore inactives : le gestionnaire de modalité les active plus tard.
-            foreach (var interactor in Object.FindObjectsByType<NearFarInteractor>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            // On inclut les manettes encore cachées : elles s'activent plus tard.
+            var all = Object.FindObjectsByType<NearFarInteractor>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            foreach (var interactor in all)
             {
                 if (!IsController(interactor)) continue;
-                XRInputButtonReader select = interactor.selectInput, trigger = interactor.activateInput;
+
+                var select = interactor.selectInput;
+                var trigger = interactor.activateInput;
                 if (select == null || trigger == null) continue;
-                if (select.inputSourceMode != XRInputButtonReader.InputSourceMode.InputActionReference ||
-                    trigger.inputSourceMode != XRInputButtonReader.InputSourceMode.InputActionReference) continue;
+
+                var fromAction = XRInputButtonReader.InputSourceMode.InputActionReference;
+                if (select.inputSourceMode != fromAction || trigger.inputSourceMode != fromAction) continue;
                 if (trigger.inputActionReferencePerformed == null) continue;
+
                 select.inputActionReferencePerformed = trigger.inputActionReferencePerformed;
                 select.inputActionReferenceValue = trigger.inputActionReferenceValue;
             }
