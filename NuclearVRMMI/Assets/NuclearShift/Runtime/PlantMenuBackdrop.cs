@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.XR.Interaction.Toolkit.Interactors;
+using UnityEngine.XR.Interaction.Toolkit.Interactors.Casters;
 
 namespace NuclearShift
 {
@@ -38,7 +40,7 @@ namespace NuclearShift
         Shot[] shots;
         Transform rig;     // le XR Origin : c'est lui qu'on déplace (jamais la caméra suivie par le casque)
         Camera eyes;
-        bool immersive;
+        bool immersive, initialized;
         float clock;
         int index;
         Vector3 rigAtCut;  // position du rig au début du plan
@@ -58,13 +60,16 @@ namespace NuclearShift
             menu.gameObject.AddComponent<PlantMenuBackdrop>().menu = menu;
         }
 
-        void Start()
+        void Start() => Initialize();
+
+        bool Initialize()
         {
+            if (initialized) return true;
             if (menu == null) menu = GetComponent<PlantMenuController>();
             if (menu == null || menu.window == null || menu.playerCamera == null || menu.xrRoot == null)
             {
                 enabled = false;
-                return;
+                return false;
             }
             rig = menu.xrRoot;
             eyes = menu.playerCamera;
@@ -74,13 +79,50 @@ namespace NuclearShift
             SeeThroughWindow();
             SetLayer(menu.window, MenuLayer);
             eyes.cullingMask |= 1 << MenuLayer;
+            ConfigureMenuInteraction();
+            initialized = true;
+            return true;
+        }
+
+        // Préparer le décor et la fenêtre pendant qu'elle est encore cachée.
+        public bool PrepareForMenu()
+        {
+            if (!Initialize() || (menu.game != null && menu.game.Round.Running)) return false;
+            if (!immersive)
+            {
+                SetFade(1);
+                Enter();
+            }
+            return true;
+        }
+
+        public void ReturnToGame()
+        {
+            if (immersive) Leave();
+        }
+
+        // Le kit XR filtre les couches physiques ET les graphiques UI avec le même masque.
+        // La couche du menu doit donc être ajoutée aux rayons, même pour les clics EventSystem.
+        void ConfigureMenuInteraction()
+        {
+            int menuMask = 1 << MenuLayer;
+            // Inclure les manettes inactives : le suivi peut les activer après Start.
+            foreach (var interactor in rig.GetComponentsInChildren<NearFarInteractor>(true))
+            {
+                if (interactor.farInteractionCaster is CurveInteractionCaster far)
+                    far.raycastMask |= menuMask;
+                if (interactor.nearInteractionCaster is SphereInteractionCaster near)
+                    near.physicsLayerMask |= menuMask;
+            }
+            foreach (var poke in rig.GetComponentsInChildren<XRPokeInteractor>(true))
+                poke.physicsLayerMask |= menuMask;
         }
 
         void BuildShots()
         {
             shots = new[]
             {
-                new Shot { title = "CENTRALE NUCLÉAIRE  ·  2 RÉACTEURS", from = new Vector3(-62, 24, 0), to = new Vector3(-57, 23.5f, -2), lookAt = new Vector3(0, 8, 80) },
+                new Shot { title = "CENTRALE NUCLÉAIRE", from = new Vector3(-62, 24, 0), to = new Vector3(-57, 23.5f, -2), lookAt = new Vector3(0, 8, 80) },
                 new Shot { title = "TOURS DE REFROIDISSEMENT", from = new Vector3(-40, 2.8f, 90), to = new Vector3(-36, 3, 91), lookAt = new Vector3(20, 25, 130) },
                 new Shot { title = "RÉACTEUR 2", from = new Vector3(22, 12, 4), to = new Vector3(25, 12.5f, 6), lookAt = new Vector3(61, 18, 52) },
                 new Shot { title = "SALLE DE CONTRÔLE  ·  06:55", from = new Vector3(-.5f, 1.75f, -1f), to = new Vector3(.3f, 1.75f, -1f), lookAt = new Vector3(0, 1.2f, 4) },
@@ -153,6 +195,7 @@ namespace NuclearShift
 
         void LateUpdate()
         {
+            if (!initialized) return;
             // Menu principal = menu ouvert ET pas de partie en cours (sinon c'est le menu de pause).
             bool gameRunning = menu.game != null && menu.game.Round.Running;
             bool wanted = menu.Visible && !gameRunning;
@@ -226,8 +269,7 @@ namespace NuclearShift
             rigAtCut = rig.position;
 
             // Le menu se replace devant les yeux : à 60 cm, un peu plus bas.
-            menu.window.position = eyes.transform.position + wantedDirection * .6f - Vector3.up * .12f;
-            menu.window.rotation = Quaternion.LookRotation(wantedDirection, Vector3.up);
+            menu.PlaceInFrontOfPlayer();
             caption.text = shot.title;
         }
 

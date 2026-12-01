@@ -69,7 +69,6 @@ namespace NuclearShift
             var systems = GetComponent<RepairMapSystems>();
 
             if (keyboard.enterKey.wasPressedThisFrame) Execute(PlantAction.BeginShift);
-            if (keyboard.tKey.wasPressedThisFrame) Execute(PlantAction.BeginTutorial);
             if (!round.JournalMode) return;
 
             if (keyboard.digit1Key.wasPressedThisFrame) SetControl(PlantControl.Power, round.LeverValue - .25f);

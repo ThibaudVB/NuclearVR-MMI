@@ -88,6 +88,7 @@ namespace NuclearShift
             if (Tablet != null && Tablet.game == null) Tablet.game = this;
 
             HideOldDisplays();
+            HideTutorialButton();
             SetupControls();
             SetupFuseBox();
             MoveStatusTextUnderReadyPanel();
@@ -111,6 +112,13 @@ namespace NuclearShift
             var oldMonitor = transform.Find("IntegratedMissionMonitor");
             bool clockLivesThere = clock != null && oldMonitor != null && clock.transform.IsChildOf(oldMonitor);
             if (oldMonitor != null && !clockLivesThere) oldMonitor.gameObject.SetActive(false);
+        }
+
+        // Le tutoriel est retiré du jeu : on cache son bouton sur le pupitre (le bouton PRÊT reste).
+        void HideTutorialButton()
+        {
+            foreach (var button in GetComponentsInChildren<PlantPushButton>(true))
+                if (button.action == PlantAction.BeginTutorial) button.gameObject.SetActive(false);
         }
 
         void SetupControls()
@@ -168,22 +176,19 @@ namespace NuclearShift
 
         // ─────────────── Lancer une partie ───────────────
 
-        /// <summary>Appelé par les boutons PRÊT et TUTORIEL. Renvoie false si l'action n'est pas possible maintenant.</summary>
+        /// <summary>Appelé par le bouton PRÊT (et JOUER du menu). Renvoie false si l'action n'est pas possible maintenant.</summary>
         public bool Execute(PlantAction action)
         {
-            bool tutorial = action == PlantAction.BeginTutorial;
-            if (action != PlantAction.BeginShift && !tutorial) return false;
+            if (action != PlantAction.BeginShift) return false; // le tutoriel a été retiré du jeu
 
-            // On peut lancer depuis l'accueil, depuis l'écran de fin, ou quitter le tutoriel avec PRÊT.
-            bool canStart = Round.Phase == RepairPhase.Ready
-                || Round.Phase == RepairPhase.Complete
-                || (Round.Training && action == PlantAction.BeginShift);
+            // On peut lancer depuis l'accueil ou depuis l'écran de fin.
+            bool canStart = Round.Phase == RepairPhase.Ready || Round.Phase == RepairPhase.Complete;
             if (!canStart || Tablet == null) return false;
 
             // Nouveau réglage de référence, différent du précédent pour chaque outil.
             var reference = Round.Deterministic ? JournalState.All[0] : JournalState.Random(referenceRandom, lastReference);
             lastReference = reference;
-            Round.StartJournal(reference, tutorial);
+            Round.StartJournal(reference, false);
             Tablet.NewShift(reference);
 
             DesktopFuse = -1;

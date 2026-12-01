@@ -107,8 +107,9 @@ namespace NuclearShift.Editor
             const float Rs = 330;
             var center = new Vector3(0, G, 0);
             float[] elev = { -14, -2, 0, 1.5f, 4, 8, 13, 19, 27, 37, 49, 63, 77, 89 };
-            const int Seg = 28;
-            const float A0 = -128, A1 = 128;
+            // Dôme complet (360°) : depuis les points de vue du menu, on peut se retourner sans voir de vide noir.
+            const int Seg = 40;
+            const float A0 = -180, A1 = 180;
             Vector3 Dir(float az, float el)
             {
                 float a = az * Mathf.Deg2Rad, e = el * Mathf.Deg2Rad;

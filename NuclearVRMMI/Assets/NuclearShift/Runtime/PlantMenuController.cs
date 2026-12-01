@@ -3,7 +3,10 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.XR;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
+using UnityEngine.XR.Management;
+using CommonUsages = UnityEngine.XR.CommonUsages;
 
 namespace NuclearShift
 {
@@ -42,6 +45,7 @@ namespace NuclearShift
 
         bool returnToGame; // paramètres ouverts pendant une partie : « Retour » referme le menu
         bool wasRunning;
+        bool startupComplete, openOnNextLateUpdate;
 
         struct Request
         {
@@ -53,7 +57,37 @@ namespace NuclearShift
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => Current = null;
 
-        void Awake() => Current = this;
+        void Awake()
+        {
+            Current = this;
+            // Aucun affichage à la position enregistrée dans la scène avant le suivi du casque.
+            if (window != null) window.gameObject.SetActive(false);
+            if (accessDock != null) accessDock.SetActive(false);
+            RemoveTutorialButton();
+        }
+
+        // Le tutoriel a été retiré du jeu : on cache son bouton et on remonte les boutons du dessous
+        // (PARAMÈTRES, QUITTER) pour ne pas laisser de trou.
+        void RemoveTutorialButton()
+        {
+            if (tutorialButton == null) return;
+            var removed = tutorialButton.transform as RectTransform;
+            tutorialButton.SetActive(false);
+            if (removed == null || removed.parent == null) return;
+
+            // Le bouton juste en dessous donne l'écart à rattraper.
+            float removedY = removed.anchoredPosition.y;
+            float nextY = float.NegativeInfinity;
+            foreach (RectTransform sibling in removed.parent)
+                if (sibling != removed && sibling.anchoredPosition.y < removedY && sibling.anchoredPosition.y > nextY)
+                    nextY = sibling.anchoredPosition.y;
+            if (float.IsNegativeInfinity(nextY)) return;
+
+            float gap = removedY - nextY;
+            foreach (RectTransform sibling in removed.parent)
+                if (sibling != removed && sibling.anchoredPosition.y < removedY)
+                    sibling.anchoredPosition += Vector2.up * gap;
+        }
 
         void OnDestroy()
         {
@@ -70,12 +104,28 @@ namespace NuclearShift
             if (settings != null) settings.Changed -= Refresh;
         }
 
-        // On attend deux images que la caméra du casque soit en place, puis on ouvre l'accueil.
+        // Deux poses suivies consécutives, pas simplement deux images depuis le chargement.
+        // Sans casque/chargeur XR, le menu PC s'ouvre normalement.
         IEnumerator Start()
         {
-            yield return null;
-            yield return null;
-            OpenHome();
+            int trackedFrames = 0;
+            while (trackedFrames < 2)
+            {
+                yield return null;
+                trackedFrames = HeadPoseReady() ? trackedFrames + 1 : 0;
+            }
+            openOnNextLateUpdate = true;
+        }
+
+        static bool HeadPoseReady()
+        {
+            var manager = XRGeneralSettings.Instance != null ? XRGeneralSettings.Instance.Manager : null;
+            if (!XRSettings.isDeviceActive && (manager == null || manager.activeLoader == null)) return true;
+
+            var head = UnityEngine.XR.InputDevices.GetDeviceAtXRNode(XRNode.Head);
+            if (!head.isValid || !head.TryGetFeatureValue(CommonUsages.isTracked, out bool tracked) || !tracked) return false;
+            return !head.TryGetFeatureValue(CommonUsages.trackingState, out InputTrackingState state)
+                || (state & InputTrackingState.Position) != 0;
         }
 
         public void Enqueue(PlantMenuControl control, IXRInteractor hand)
@@ -85,6 +135,14 @@ namespace NuclearShift
 
         void LateUpdate()
         {
+            if (openOnNextLateUpdate)
+            {
+                openOnNextLateUpdate = false;
+                startupComplete = true;
+                // Après les mises à jour de la caméra suivie, avant le premier rendu du menu.
+                OpenHome();
+            }
+
             while (requests.Count > 0)
             {
                 var request = requests.Dequeue();
@@ -96,6 +154,7 @@ namespace NuclearShift
 
         void Update()
         {
+            if (!startupComplete) return;
             bool running = game.Round.Running;
             if (running && !wasRunning && Visible) Close(); // une partie démarre : on range le menu
             wasRunning = running;
@@ -112,7 +171,7 @@ namespace NuclearShift
         }
 
         // Place la fenêtre à 60 cm devant les yeux, un peu plus bas, face au joueur.
-        void PlaceInFrontOfPlayer()
+        internal void PlaceInFrontOfPlayer()
         {
             Vector3 forward = Vector3.ProjectOnPlane(playerCamera.transform.forward, Vector3.up);
             if (forward.sqrMagnitude < .01f) forward = xrRoot != null ? xrRoot.forward : Vector3.forward;
@@ -120,23 +179,24 @@ namespace NuclearShift
             forward.Normalize();
 
             Vector3 eye = playerCamera.transform.position;
-            // Casque pas encore suivi (caméra au sol) : on prend une hauteur d'yeux normale.
-            if (xrRoot != null && eye.y < xrRoot.position.y + .75f) eye.y = xrRoot.position.y + 1.65f;
-
             window.position = eye + forward * .60f - Vector3.up * .12f;
             window.rotation = Quaternion.LookRotation(forward, Vector3.up);
         }
 
         void Show(string page)
         {
-            if (!Visible) PlaceInFrontOfPlayer();
-            window.gameObject.SetActive(true);
+            if (!Visible)
+            {
+                var backdrop = GetComponent<PlantMenuBackdrop>();
+                if (backdrop == null || !backdrop.PrepareForMenu()) PlaceInFrontOfPlayer();
+            }
             Page = page;
             if (accessDock != null) accessDock.SetActive(false);
             homePage.SetActive(page == "home");
             settingsPage.SetActive(page == "settings");
             quitPage.SetActive(page == "quit");
             Refresh();
+            window.gameObject.SetActive(true);
         }
 
         public void OpenHome()
@@ -154,6 +214,8 @@ namespace NuclearShift
         public void Close()
         {
             settings.SaveNow();
+            // Le retour dans la salle a lieu dans le noir, sans attendre un autre LateUpdate.
+            GetComponent<PlantMenuBackdrop>()?.ReturnToGame();
             window.gameObject.SetActive(false);
             Page = "closed";
             if (accessDock != null) accessDock.SetActive(true);
@@ -197,9 +259,7 @@ namespace NuclearShift
                     break;
 
                 case PlantMenuCommand.Tutorial:
-                    if (!plant.Execute(PlantAction.BeginTutorial)) return false;
-                    Close();
-                    break;
+                    return false; // le tutoriel a été retiré du jeu
 
                 case PlantMenuCommand.Decrease:
                     if (settings.Get(option) <= 0) return false;
@@ -240,14 +300,14 @@ namespace NuclearShift
         {
             bool running = game != null && game.Round.Running;
             if (playLabel != null) playLabel.text = running && !game.Round.Training ? "REPRENDRE" : "JOUER";
-            if (tutorialButton != null) tutorialButton.SetActive(!running);
+            if (tutorialButton != null) tutorialButton.SetActive(false); // le tutoriel a été retiré du jeu
 
             if (subtitle != null)
             {
                 if (Page == "settings") subtitle.text = "PARAMÈTRES";
                 else if (Page == "quit") subtitle.text = "QUITTER LE JEU ?";
                 else if (running) subtitle.text = "PAUSE"; // menu ouvert en pleine partie : le jeu est figé
-                else subtitle.text = "NUCLEAR SHIFT";
+                else subtitle.text = "Paf le Réacteur";
             }
 
             if (settingsFootnote != null)

@@ -67,9 +67,9 @@ namespace NuclearShift.Editor
             var xs = new List<float>();
             for (float x = -420; x <= 420; x += 10) xs.Add(x);
             var zs = new List<float>();
-            // Le sol s'étend aussi derrière et sur les côtés de la salle : il est visible quand le joueur est
-            // projeté dans les airs pendant la fusion.
-            for (float z = -97; z < 143; z += 10) zs.Add(z);
+            // Le sol fait tout le tour (cercle de 316 m) : il est visible quand le joueur est projeté
+            // dans les airs pendant la fusion, et depuis les points de vue du menu principal.
+            for (float z = -317; z < 143; z += 10) zs.Add(z);
             for (float z = 143; z < 180; z += 3) zs.Add(z);
             for (float z = 180; z <= 340; z += 8) zs.Add(z);
             for (int i = 0; i + 1 < xs.Count; i++)
