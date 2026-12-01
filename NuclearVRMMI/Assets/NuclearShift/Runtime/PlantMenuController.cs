@@ -64,6 +64,9 @@ namespace NuclearShift
             if (window != null) window.gameObject.SetActive(false);
             if (accessDock != null) accessDock.SetActive(false);
             RemoveTutorialButton();
+
+            // Menu principal immersif (le joueur est placé dans le décor).
+            if (GetComponent<PlantMenuBackdrop>() == null) gameObject.AddComponent<PlantMenuBackdrop>().menu = this;
         }
 
         // Le tutoriel a été retiré du jeu : on cache son bouton et on remonte les boutons du dessous
