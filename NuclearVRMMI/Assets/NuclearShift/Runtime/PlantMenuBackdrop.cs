@@ -131,8 +131,11 @@ namespace NuclearShift
             screen.localPosition = new Vector3(0, 0, depth / s);
             screen.localRotation = Quaternion.identity;
             screen.localScale = new Vector3(width / s, width * 9 / 16 / s, 1);
-            var shader = Shader.Find("Universal Render Pipeline/Unlit");
-            screenMat = new Material(shader != null ? shader : Shader.Find("Unlit/Texture")) { name = "MenuBackdrop" };
+            // Shader maison (Resources/NuclearShiftMenuBackdrop) : l'écran est dessiné par-dessus le décor,
+            // sinon le pupitre de la salle, plus proche que l'écran, en cache toute la moitié basse.
+            var shader = Resources.Load<Shader>("NuclearShiftMenuBackdrop");
+            if (shader == null) shader = Shader.Find("Universal Render Pipeline/Unlit");
+            screenMat = new Material(shader) { name = "MenuBackdrop" };
             if (screenMat.HasProperty("_BaseMap")) screenMat.SetTexture("_BaseMap", target);
             screenMat.mainTexture = target;
             var r = go.GetComponent<Renderer>();
@@ -152,6 +155,7 @@ namespace NuclearShift
             if (frameMat.HasProperty("_BaseMap")) frameMat.SetTexture("_BaseMap", Texture2D.whiteTexture);
             frameMat.mainTexture = Texture2D.whiteTexture;
             if (frameMat.HasProperty("_BaseColor")) frameMat.SetColor("_BaseColor", new Color(.03f, .04f, .05f));
+            frameMat.renderQueue = screenMat.renderQueue - 1; // le cadre d'abord, l'image par-dessus
             frame.GetComponent<Renderer>().sharedMaterial = frameMat;
 
             // Carton de titre du plan, en bas à gauche de l'écran.
@@ -169,6 +173,9 @@ namespace NuclearShift
             caption.rectTransform.sizeDelta = new Vector2(150, 10);
             caption.textWrappingMode = TextWrappingModes.NoWrap;
             caption.color = new Color(.85f, .9f, .88f, .9f);
+            // Le titre aussi passe par-dessus le pupitre, et après l'image.
+            caption.fontMaterial.SetFloat("unity_GUIZTestMode", (float)UnityEngine.Rendering.CompareFunction.Always);
+            caption.fontMaterial.renderQueue = screenMat.renderQueue + 1;
             backdropRenderers = new[] { go.GetComponent<Renderer>(), frame.GetComponent<Renderer>(), label.GetComponent<Renderer>() };
         }
 
