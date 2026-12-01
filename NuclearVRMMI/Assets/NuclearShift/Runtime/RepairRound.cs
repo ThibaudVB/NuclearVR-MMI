@@ -102,8 +102,14 @@ namespace NuclearShift
         /// <summary>Pour les tests automatiques : toujours le même hasard.</summary>
         public bool Deterministic { get; set; }
 
+        /// <summary>
+        /// Pause : vrai quand le menu est ouvert en pleine partie (réglé par RepairGameController).
+        /// Le chrono, les pannes et la chaleur s'arrêtent, et on ne peut plus toucher aux outils.
+        /// </summary>
+        public bool Paused { get; set; }
+
         public bool Running => Phase != RepairPhase.Ready && Phase != RepairPhase.Complete;
-        public bool Playable => Phase == RepairPhase.Active || Phase == RepairPhase.Tutorial;
+        public bool Playable => (Phase == RepairPhase.Active || Phase == RepairPhase.Tutorial) && !Paused;
         public bool Intermission => Phase == RepairPhase.Intermission;
 
         /// <summary>Avancement de toute la partie : 0 à 6:55, 1 à 7:00. Sert à accélérer les pannes.</summary>
@@ -220,6 +226,7 @@ namespace NuclearShift
         public void Tick(float dt)
         {
             if (dt <= 0 || float.IsNaN(dt) || float.IsInfinity(dt)) return;
+            if (Paused) return; // menu ouvert : le temps du jeu est figé
             dt = Math.Min(dt, .1f); // une grosse saccade ne doit pas faire sauter plusieurs secondes
 
             // Rien ne bouge avant la partie, après la partie, ni pendant le tutoriel.

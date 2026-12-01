@@ -48,6 +48,9 @@ namespace NuclearShift
         /// <summary>Baisse des bips pendant une salve d'alarme (1 = normal), réglée par PlantAlarmEscalation.</summary>
         public static float Duck = 1;
 
+        /// <summary>Vrai pendant la pause (menu ouvert) : les gyrophares se figent et ne bipent plus.</summary>
+        public static bool Paused;
+
         MaterialPropertyBlock block;
         float lastBeat;
         bool wasAlerting;
@@ -137,6 +140,13 @@ namespace NuclearShift
                     wasAlerting = false;
                     Apply(0);
                 }
+                return;
+            }
+
+            // Pause : on garde l'image telle quelle, sans bip. À la reprise, pas de bip « en retard ».
+            if (Paused)
+            {
+                wasAlerting = false;
                 return;
             }
 

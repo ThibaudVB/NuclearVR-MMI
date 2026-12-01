@@ -77,7 +77,8 @@ namespace NuclearShift
             if (game == null || sources.Length == 0) return;
             var round = game.Round;
             // Pendant la fusion, la séquence finale (PlantDisaster) a ses propres sons : les alarmes se taisent.
-            bool active = !round.Meltdown && round.Running && !round.Training;
+            // Menu ouvert (pause) : les alarmes se taisent aussi.
+            bool active = !round.Meltdown && round.Running && !round.Training && !round.Paused;
             float heat = round.Core;
 
             current = active ? PickTier(heat) : -1;

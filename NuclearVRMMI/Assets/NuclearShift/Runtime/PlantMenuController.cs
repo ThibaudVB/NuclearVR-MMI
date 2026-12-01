@@ -246,6 +246,7 @@ namespace NuclearShift
             {
                 if (Page == "settings") subtitle.text = "PARAMÈTRES";
                 else if (Page == "quit") subtitle.text = "QUITTER LE JEU ?";
+                else if (running) subtitle.text = "PAUSE"; // menu ouvert en pleine partie : le jeu est figé
                 else subtitle.text = "NUCLEAR SHIFT";
             }
 
