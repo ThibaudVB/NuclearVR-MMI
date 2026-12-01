@@ -30,10 +30,22 @@ namespace NuclearShift
         [Tooltip("Voyant allumé quand le son n'est pas coupé.")]
         public Renderer led;
 
+        [Header("Entre deux pistes")]
+        [Tooltip("Silence (s) entre la fin d'une piste et le début de la suivante.")]
+        public float gapBetweenTracks = 20;
+
         AudioSource source;
         int index;
         bool muted, started;
         float lastPress = -10;
+        float nextTrackAt = -1; // moment où la piste suivante démarre (-1 = pas d'attente en cours)
+
+        // Le bouton stop clignote doucement tant que la musique joue : le joueur voit qu'il peut couper la radio.
+        static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        Renderer[] stopParts;
+        Color[] stopColors;
+        MaterialPropertyBlock block;
+        bool stopLit;
 
         // Bouton sans PlantButtonStroke : on l'enfonce nous-mêmes un court instant.
         Transform pressedButton;
@@ -59,6 +71,39 @@ namespace NuclearShift
             MoveIconsOntoCap(previousButton);
             MoveIconsOntoCap(muteButton);
             MoveIconsOntoCap(nextButton);
+            FindStopParts();
+        }
+
+        // On retient les pièces du bouton stop et leur couleur d'origine.
+        void FindStopParts()
+        {
+            block = new MaterialPropertyBlock();
+            stopParts = muteButton != null ? muteButton.GetComponentsInChildren<Renderer>(true) : new Renderer[0];
+            stopColors = new Color[stopParts.Length];
+            for (int i = 0; i < stopParts.Length; i++)
+            {
+                var material = stopParts[i].sharedMaterial;
+                bool hasColor = material != null && material.HasProperty(BaseColorId);
+                stopColors[i] = hasColor ? material.GetColor(BaseColorId) : Color.white;
+            }
+        }
+
+        void BlinkStopButton()
+        {
+            bool playing = source.isPlaying && !muted;
+            if (!playing && !stopLit) return; // déjà éteint : rien à faire
+
+            // De la couleur normale jusqu'à 30 % vers le blanc, une fois toutes les 2 secondes environ
+            // (vers le blanc plutôt que « plus clair » : ça se voit aussi sur un bouton noir).
+            float glow = playing ? (.5f + .5f * Mathf.Sin(Time.unscaledTime * 3)) * .3f : 0;
+            for (int i = 0; i < stopParts.Length; i++)
+            {
+                if (stopParts[i] == null) continue;
+                stopParts[i].GetPropertyBlock(block);
+                block.SetColor(BaseColorId, Color.Lerp(stopColors[i], Color.white, glow));
+                stopParts[i].SetPropertyBlock(block);
+            }
+            stopLit = playing;
         }
 
         // Les petits pictos (▶, ◀...) doivent descendre avec le capuchon du bouton.
@@ -129,6 +174,7 @@ namespace NuclearShift
         {
             if (Count == 0) return;
             index = track;
+            nextTrackAt = -1; // piste choisie à la main pendant le silence : elle démarre tout de suite
             source.clip = tracks[index];
             source.time = 0;
             source.Play();
@@ -176,9 +222,13 @@ namespace NuclearShift
         {
             if (pressedButton != null && Time.unscaledTime >= releaseAt) ReleaseButton();
 
-            // Fin de piste : on enchaîne sur la suivante (la sourdine ne coupe pas la lecture).
+            BlinkStopButton();
+
+            // Fin de piste : 20 s de silence, puis la piste suivante (la sourdine ne coupe pas la lecture).
             bool trackEnded = started && Count > 0 && !source.isPlaying;
-            if (trackEnded && Application.isFocused && !AudioListener.pause) Play((index + 1) % Count);
+            if (!trackEnded || !Application.isFocused || AudioListener.pause) return;
+            if (nextTrackAt < 0) nextTrackAt = Time.unscaledTime + gapBetweenTracks;
+            else if (Time.unscaledTime >= nextTrackAt) Play((index + 1) % Count);
         }
     }
 }

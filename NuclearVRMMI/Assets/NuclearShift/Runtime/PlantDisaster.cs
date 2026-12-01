@@ -583,11 +583,9 @@ namespace NuclearShift
         {
             panelShown = true;
             panel = Track(new GameObject("DisasterEndScreen"));
-            var r = game.Round;
-            Line("FUSION DU CŒUR", new Vector3(0, .30f, 0), 1.6f, new Color(1, .18f, .08f), FontStyles.Bold);
-            Line($"Le cœur a atteint 800 °C à {RepairTablet.WallClock(RepairTablet.WallClockSeconds(r))}.", new Vector3(0, .10f, 0), .62f, new Color(.95f, .9f, .85f), FontStyles.Normal);
-            Line($"Round {r.JournalRound + 1} / {RepairRound.RoundsPerShift}  •  {r.Repaired} pannes réparées.", new Vector3(0, -.02f, 0), .5f, new Color(.8f, .78f, .75f), FontStyles.Normal);
-            Line("Appuyez sur PRÊT pour reprendre le quart.", new Vector3(0, -.24f, 0), .46f, new Color(.55f, 1, .6f), FontStyles.Normal);
+            // Écran de fin le plus simple possible : ce qui s'est passé, et quoi faire.
+            Line("PERDU", new Vector3(0, .12f, 0), 1.8f, new Color(1, .18f, .08f), FontStyles.Bold);
+            Line("Appuie sur PRÊT pour rejouer", new Vector3(0, -.12f, 0), .55f, new Color(.9f, .9f, .88f), FontStyles.Normal);
             SetLayer(panel.transform, EndLayer);
             PlacePanel();
         }

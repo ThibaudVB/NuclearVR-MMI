@@ -53,6 +53,8 @@ namespace NuclearShift
             BuildCamera();
             BuildScreen();
             SeeThroughWindow();
+            SetLayer(menu.window, MenuLayer);
+            if (menu.playerCamera != null) menu.playerCamera.cullingMask |= 1 << MenuLayer; // le joueur, lui, le voit
         }
 
         // Le fond de la fenêtre du menu devient translucide : on voit les plans animés à travers.
@@ -108,31 +110,19 @@ namespace NuclearShift
             cam.farClipPlane = 420;
             cam.allowHDR = false;
             cam.depth = -10;
-            // Le menu partage sa couche avec le décor : la caméra filme tout, et le menu + l'écran sont masqués
-            // uniquement pendant son rendu (sinon ils apparaîtraient dans les plans de la salle).
-            cam.cullingMask = ~(1 << 31);
+            // Tout le décor, sauf la couche du menu (31 = écran de fin de PlantDisaster).
+            cam.cullingMask = ~((1 << 31) | (1 << MenuLayer));
             cam.enabled = false;
-            UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering += HideForCinema;
-            UnityEngine.Rendering.RenderPipelineManager.endCameraRendering += ShowAfterCinema;
         }
 
-        Canvas menuCanvas;
-        Renderer[] backdropRenderers;
-        bool canvasWasEnabled;
+        // Le menu (fenêtre + écran du fond) vit sur sa propre couche, que la caméra de cinéma ne filme pas :
+        // sinon on verrait une copie du menu dans les plans de la salle.
+        const int MenuLayer = 30;
 
-        void HideForCinema(UnityEngine.Rendering.ScriptableRenderContext context, Camera c)
+        static void SetLayer(Transform t, int layer)
         {
-            if (c != cam) return;
-            if (menuCanvas == null) menuCanvas = menu.window.GetComponentInParent<Canvas>();
-            if (menuCanvas != null) { canvasWasEnabled = menuCanvas.enabled; menuCanvas.enabled = false; }
-            if (backdropRenderers != null) foreach (var r in backdropRenderers) if (r != null) r.enabled = false;
-        }
-
-        void ShowAfterCinema(UnityEngine.Rendering.ScriptableRenderContext context, Camera c)
-        {
-            if (c != cam) return;
-            if (menuCanvas != null) menuCanvas.enabled = canvasWasEnabled;
-            if (backdropRenderers != null) foreach (var r in backdropRenderers) if (r != null) r.enabled = true;
+            t.gameObject.layer = layer;
+            foreach (Transform child in t) SetLayer(child, layer);
         }
 
         void BuildScreen()
@@ -194,7 +184,6 @@ namespace NuclearShift
             // Le titre aussi passe par-dessus le pupitre, et après l'image.
             caption.fontMaterial.SetFloat("unity_GUIZTestMode", (float)UnityEngine.Rendering.CompareFunction.Always);
             caption.fontMaterial.renderQueue = screenMat.renderQueue + 1;
-            backdropRenderers = new[] { go.GetComponent<Renderer>(), frame.GetComponent<Renderer>(), label.GetComponent<Renderer>() };
         }
 
         void LateUpdate()
@@ -225,8 +214,6 @@ namespace NuclearShift
 
         void OnDestroy()
         {
-            UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering -= HideForCinema;
-            UnityEngine.Rendering.RenderPipelineManager.endCameraRendering -= ShowAfterCinema;
             if (target != null) { target.Release(); Destroy(target); }
         }
     }
