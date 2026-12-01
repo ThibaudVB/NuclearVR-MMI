@@ -214,7 +214,9 @@ namespace NuclearShift
         {
             // Menu ouvert en pleine partie = pause (sauf pendant la fusion : la séquence finale continue).
             var menu = PlantMenuController.Current;
-            Round.Paused = menu != null && menu.Visible && Round.Running && !Round.Meltdown;
+            // L'écran noir de consignes (PlantBriefing) fige aussi la partie.
+            bool menuOpen = menu != null && menu.Visible;
+            Round.Paused = (menuOpen || PlantBriefing.Showing) && Round.Running && !Round.Meltdown;
             PlantToolBeacon.Paused = Round.Paused;
             Round.Tick(Time.deltaTime);
             Refresh();
