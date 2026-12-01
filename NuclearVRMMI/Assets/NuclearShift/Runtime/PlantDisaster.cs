@@ -15,7 +15,7 @@ namespace NuclearShift
     public sealed class PlantDisaster : MonoBehaviour
     {
         public const int CurrentVersion = 1;
-        public const float BlackoutDuration = 5, EjectDuration = 2.6f, FlashStart = 11.2f, FlashGrow = 1.5f;
+        public const float BlackoutDuration = 5, EjectDuration = 2.6f, FlashStart = 11.6f, FlashGrow = 1.5f, FlightSpeed = 3.2f;
         static readonly int BlackoutId = Shader.PropertyToID("_PlantBlackout");
 
         public RepairGameController game;
@@ -34,7 +34,8 @@ namespace NuclearShift
 
         enum Stage { Idle, Running, Aftermath }
         Stage stage;
-        float t, shake, blastLevel, whiteoutAt = -1;
+        float t, shake, blastLevel, whiteoutAt = -1, nextPulse;
+        readonly List<UnityEngine.XR.InputDevice> hapticDevices = new List<UnityEngine.XR.InputDevice>();
         bool blasted, panelShown, restored;
         Vector3 rigStart, offsetStart;
         Color savedAmbient, savedBackground;
@@ -72,7 +73,7 @@ namespace NuclearShift
             rumble = NewSource("Sfx_DisasterRumble");
             rumble.clip = rumbleClip;
             rumble.loop = true;
-            fx = new AudioSource[6];
+            fx = new AudioSource[10];
             for (int i = 0; i < fx.Length; i++) fx[i] = NewSource("Sfx_Disaster_" + i);
         }
 
@@ -112,22 +113,26 @@ namespace NuclearShift
         void LateUpdate()
         {
             if (stage != Stage.Running || rig == null) return;
-            // Trajectoire d'éjection : départ brutal, puis flottement lent (aucune rotation imposée, pour le confort).
+            // Trajectoire d'éjection : départ brutal, puis le souffle continue de nous porter (on ne s'arrête jamais
+            // dans les airs) jusqu'au flash blanc. Aucune rotation imposée, pour le confort.
             // Après le flash blanc, le joueur reste immobile (l'écran de fin ne doit pas glisser).
             if (blasted && !restored && whiteoutAt < 0)
             {
-                float k = Mathf.Clamp01((t - BlackoutDuration) / EjectDuration);
-                float ease = 1 - Mathf.Pow(1 - k, 3);
-                float drift = Mathf.Max(0, t - BlackoutDuration - EjectDuration);
-                var bob = new Vector3(Mathf.Sin(t * .45f) * .35f, Mathf.Sin(t * .7f) * .25f + drift * .35f, 0) * Mathf.Clamp01(drift);
-                rig.position = rigStart + ejectOffset * ease + bob;
+                float tau = t - BlackoutDuration;
+                var dir = ejectOffset.normalized;
+                float burst = ejectOffset.magnitude * (1 - Mathf.Exp(-tau / .75f));
+                float carry = tau * FlightSpeed;
+                var sway = new Vector3(Mathf.Sin(t * .55f) * .8f, Mathf.Sin(t * .9f) * .4f, Mathf.Cos(t * .4f) * .5f) * Mathf.Clamp01(tau / 2);
+                rig.position = rigStart + dir * (burst + carry) + Vector3.up * (tau * .6f) + sway;
             }
             if (cameraOffset != null)
             {
-                float a = shake * .05f;
-                cameraOffset.localPosition = offsetStart + (a > 0
-                    ? new Vector3(Mathf.PerlinNoise(Time.time * 23, 1) - .5f, Mathf.PerlinNoise(2, Time.time * 23) - .5f, Mathf.PerlinNoise(Time.time * 23, 3) - .5f) * 2 * a
-                    : Vector3.zero);
+                // Tremblement : basse fréquence (houle du souffle) + haute fréquence (vibrations, impacts).
+                float a = shake * .06f;
+                float tt = Time.time;
+                var low = new Vector3(Mathf.PerlinNoise(tt * 6, 1) - .5f, Mathf.PerlinNoise(2, tt * 6) - .5f, Mathf.PerlinNoise(tt * 6, 3) - .5f);
+                var high = new Vector3(Mathf.PerlinNoise(tt * 41, 5) - .5f, Mathf.PerlinNoise(7, tt * 41) - .5f, 0);
+                cameraOffset.localPosition = offsetStart + (a > 0 ? (low * 1.4f + high * .8f) * 2 * a : Vector3.zero);
             }
         }
 
@@ -136,7 +141,7 @@ namespace NuclearShift
         void Begin()
         {
             stage = Stage.Running;
-            t = shake = blastLevel = 0;
+            t = shake = blastLevel = nextPulse = 0;
             whiteoutAt = -1;
             blasted = panelShown = restored = false;
             if (systems != null) systems.LightingOverride = true;
@@ -172,9 +177,21 @@ namespace NuclearShift
             {
                 float k = Mathf.Clamp01((t - 1.2f) / (BlackoutDuration - 1.2f));
                 rumble.volume = k * k * .9f;
-                shake = k * k * .3f;
+                shake = k * k * .35f;
+                // Manettes : battements de plus en plus rapprochés et forts, comme la structure qui cède.
+                if (t >= nextPulse && t > 1.2f)
+                {
+                    Haptics(.15f + .55f * k * k, .08f + .1f * k);
+                    nextPulse = t + Mathf.Lerp(.9f, .14f, k);
+                }
                 if (t >= BlackoutDuration) Blast();
                 return;
+            }
+            // En vol : vibration de fond continue, plus forte au départ.
+            if (whiteoutAt < 0 && t >= nextPulse)
+            {
+                Haptics(Mathf.Lerp(.55f, .18f, Mathf.Clamp01((t - BlackoutDuration) / 4)), .12f);
+                nextPulse = t + .1f;
             }
 
             for (int i = schedule.Count - 1; i >= 0; i--)
@@ -201,12 +218,16 @@ namespace NuclearShift
             {
                 if (flashSphere == null) StartFlash();
                 float k = Mathf.Clamp01((t - FlashStart) / FlashGrow);
-                float radius = Mathf.Lerp(2, 300, Mathf.Pow(k, 2.2f));
+                float reach = playerCamera != null ? Vector3.Distance(playerCamera.transform.position, flashCenter) : 150;
+                float radius = Mathf.Lerp(2, reach + 4, Mathf.Pow(k, 2.2f));
                 flashSphere.localScale = Vector3.one * radius * 2;
                 if (flashLight != null) flashLight.intensity = Mathf.Lerp(20, 400, k);
                 RenderSettings.ambientLight = Color.Lerp(new Color(.02f, .022f, .03f), Color.white, k * k);
-                shake = Mathf.Max(shake, k * .8f);
-                if (k >= 1) Whiteout();
+                shake = Mathf.Max(shake, k * 1.1f);
+                Haptics(.3f + .7f * k, .1f);
+                // Dès que la sphère atteint le joueur : blanc total. (Plus loin, son autre côté dépasserait la
+                // distance d'affichage de la caméra et le décor réapparaîtrait.)
+                if (radius >= reach - 1 || k >= 1) Whiteout();
             }
             if (whiteoutAt >= 0 && playerCamera != null)
             {
@@ -245,13 +266,41 @@ namespace NuclearShift
             Play(bigBoom, 1, .85f);
             Play(debrisClip, .9f, 1, .15f);
             rumble.volume = .8f;
+            Haptics(1, .7f);
+            nextPulse = t + .7f;
+        }
+
+        /// <summary>Vibration des manettes (sans effet en suivi des mains ou sans casque).</summary>
+        void Haptics(float amplitude, float duration)
+        {
+            hapticDevices.Clear();
+            UnityEngine.XR.InputDevices.GetDevicesWithCharacteristics(UnityEngine.XR.InputDeviceCharacteristics.Controller, hapticDevices);
+            foreach (var d in hapticDevices)
+                if (d.isValid && d.TryGetHapticCapabilities(out var caps) && caps.supportsImpulse)
+                    d.SendHapticImpulse(0, Mathf.Clamp01(amplitude), duration);
         }
 
         void BuildSchedule()
         {
             schedule.Clear();
             float G = -.5f;
-            void At(float time, float x, float y, float z, float size, bool tower = false) => schedule.Add((BlackoutDuration + time, new Vector3(x, G + y, z), size, tower));
+            void At(float time, float x, float y, float z, float size, bool tower = false)
+            {
+                schedule.Add((BlackoutDuration + time, new Vector3(x, G + y, z), size, tower));
+                // Explosions secondaires en grappe autour de chaque cible (réservoirs, transformateurs, gaines…).
+                int extra = size >= 1.5f ? 3 : size >= 1 ? 2 : 1;
+                for (int i = 0; i < extra; i++)
+                {
+                    var offset = new Vector3(Random.Range(-14f, 14f), Random.Range(-y * .6f, 6), Random.Range(-12f, 12f)) * Mathf.Max(.7f, size * .7f);
+                    schedule.Add((BlackoutDuration + time + Random.Range(.12f, .9f), new Vector3(x, G + Mathf.Max(1, y), z) + offset, size * Random.Range(.35f, .6f), false));
+                }
+            }
+            // Petites détonations en chaîne dès l'explosion : la centrale entière part en morceaux.
+            for (int i = 0; i < 14; i++)
+            {
+                float x = Random.Range(-90f, 90f), z = Random.Range(25f, 135f);
+                schedule.Add((BlackoutDuration + Random.Range(.4f, 6.2f), new Vector3(x, G + Random.Range(1, 8f), z), Random.Range(.35f, .7f), false));
+            }
             At(.05f, -61, 22, 52, 2.2f);
             At(.25f, 61, 22, 52, 2.2f);
             At(.9f, -36, 10, 48, 1.4f);
@@ -274,9 +323,14 @@ namespace NuclearShift
         void Explosion(Vector3 p, float size, bool tower)
         {
             Fireball(p, size);
-            if (size >= .9f) Smoke(p, size);
-            Fire(p + Vector3.down * Mathf.Min(p.y + .5f, 6 * size), size * 1.6f, spawned);
-            Debris(p, Mathf.RoundToInt(7 * size));
+            Sparks(p, size);
+            if (size >= .9f)
+            {
+                Smoke(p, size);
+                Shockwave(new Vector3(p.x, -.4f, p.z), size);
+            }
+            if (size >= .6f) Fire(p + Vector3.down * Mathf.Min(p.y + .5f, 6 * size), size * 1.6f, spawned);
+            Debris(p, Mathf.RoundToInt(6 * size));
             if (blastLight != null)
             {
                 blastLight.transform.position = p + Vector3.up * 18;
@@ -284,7 +338,10 @@ namespace NuclearShift
             }
             float distance = playerCamera != null ? Vector3.Distance(playerCamera.transform.position, p) : 80;
             Play(boom, Mathf.Lerp(1, .35f, distance / 220) * Mathf.Min(1, .5f + size * .35f), Random.Range(.75f, 1.05f) / Mathf.Max(.7f, size * .6f + .4f), Mathf.Min(1.2f, distance / 343));
-            shake = Mathf.Max(shake, Mathf.Clamp01(size * 40 / Mathf.Max(20, distance)));
+            float impact = Mathf.Clamp01(size * 45 / Mathf.Max(20, distance));
+            shake = Mathf.Max(shake, impact);
+            // L'onde de choc arrive aux manettes avec le son.
+            StartCoroutine(DelayedHaptics(Mathf.Min(1.2f, distance / 343), .35f + .65f * impact, .15f + .25f * size));
             if (!tower) return;
             foreach (var tw in towers)
                 if (tw.t != null && new Vector2(tw.t.position.x - p.x, tw.t.position.z - p.z).magnitude < 20)
@@ -315,6 +372,8 @@ namespace NuclearShift
         {
             whiteoutAt = t;
             rumble.Stop();
+            Haptics(1, .9f);
+            if (flashSphere != null) flashSphere.gameObject.SetActive(false);
             if (playerCamera != null)
             {
                 playerCamera.cullingMask = 1 << EndLayer;
@@ -590,7 +649,7 @@ namespace NuclearShift
             m.startColor = new Color(1, .85f, .55f);
             var e = ps.emission;
             e.rateOverTime = 0;
-            e.SetBursts(new[] { new ParticleSystem.Burst(0, 30), new ParticleSystem.Burst(.2f, 12) });
+            e.SetBursts(new[] { new ParticleSystem.Burst(0, (short)Mathf.Clamp(26 * size, 8, 30)), new ParticleSystem.Burst(.2f, (short)Mathf.Clamp(10 * size, 3, 12)) });
             var s = ps.shape;
             s.shapeType = ParticleSystemShapeType.Sphere;
             s.radius = 4 * size;
@@ -605,6 +664,100 @@ namespace NuclearShift
             drag.drag = 1.4f;
             ps.gameObject.SetActive(true);
             ps.Play();
+        }
+
+        System.Collections.IEnumerator DelayedHaptics(float delay, float amplitude, float duration)
+        {
+            yield return new WaitForSeconds(delay);
+            if (stage == Stage.Running && whiteoutAt < 0) Haptics(amplitude, duration);
+        }
+
+        /// <summary>Gerbe d'escarbilles incandescentes qui retombent.</summary>
+        void Sparks(Vector3 p, float size)
+        {
+            var ps = Particles("Embers", p, fireMaterial, spawned);
+            var m = ps.main;
+            m.loop = false;
+            m.duration = .4f;
+            m.startLifetime = new ParticleSystem.MinMaxCurve(1.5f, 3.5f);
+            m.startSpeed = new ParticleSystem.MinMaxCurve(12 * size, 38 * size);
+            m.startSize = new ParticleSystem.MinMaxCurve(.25f, .9f);
+            m.gravityModifier = 1;
+            m.maxParticles = 40;
+            m.startColor = new Color(1, .7f, .3f);
+            var e = ps.emission;
+            e.rateOverTime = 0;
+            e.SetBursts(new[] { new ParticleSystem.Burst(0, (short)Mathf.Clamp(25 * size, 8, 40)) });
+            var s = ps.shape;
+            s.shapeType = ParticleSystemShapeType.Hemisphere;
+            s.radius = 2 * size;
+            s.rotation = new Vector3(-90, 0, 0);
+            var col = ps.colorOverLifetime;
+            col.enabled = true;
+            col.color = Fade((new Color(1, .95f, .7f, 1), 0), (new Color(1, .5f, .1f, 1), .5f), (new Color(.6f, .1f, .02f, 0), 1));
+            var r = ps.GetComponent<ParticleSystemRenderer>();
+            r.renderMode = ParticleSystemRenderMode.Stretch;
+            r.velocityScale = .06f;
+            r.lengthScale = 1;
+            ps.gameObject.SetActive(true);
+            ps.Play();
+        }
+
+        /// <summary>Onde de choc : anneau de poussière lumineuse qui s'étale au sol.</summary>
+        void Shockwave(Vector3 p, float size)
+        {
+            var ps = Particles("Shockwave", p, fireMaterial, spawned);
+            var m = ps.main;
+            m.loop = false;
+            m.duration = .2f;
+            m.startLifetime = .9f;
+            m.startSpeed = 0;
+            m.startSize = 1;
+            m.maxParticles = 1;
+            m.startColor = new Color(1, .8f, .55f, .8f);
+            var e = ps.emission;
+            e.rateOverTime = 0;
+            e.SetBursts(new[] { new ParticleSystem.Burst(0, 1) });
+            var s = ps.shape;
+            s.enabled = false;
+            var sz = ps.sizeOverLifetime;
+            sz.enabled = true;
+            sz.size = new ParticleSystem.MinMaxCurve(90 * size, AnimationCurve.EaseInOut(0, .05f, 1, 1));
+            var col = ps.colorOverLifetime;
+            col.enabled = true;
+            col.color = Fade((new Color(1, .9f, .7f, .9f), 0), (new Color(1, .55f, .2f, .5f), .35f), (new Color(.4f, .3f, .25f, 0), 1));
+            ps.GetComponent<ParticleSystemRenderer>().renderMode = ParticleSystemRenderMode.HorizontalBillboard;
+            ps.gameObject.SetActive(true);
+            ps.Play();
+
+            var dust = Particles("ShockDust", p, smokeMaterial, spawned);
+            var dm = dust.main;
+            dm.loop = false;
+            dm.duration = .3f;
+            dm.startLifetime = new ParticleSystem.MinMaxCurve(3, 6);
+            dm.startSpeed = new ParticleSystem.MinMaxCurve(14 * size, 26 * size);
+            dm.startSize = new ParticleSystem.MinMaxCurve(5 * size, 11 * size);
+            dm.maxParticles = 24;
+            dm.startColor = new Color(.32f, .28f, .24f, .6f);
+            var de = dust.emission;
+            de.rateOverTime = 0;
+            de.SetBursts(new[] { new ParticleSystem.Burst(0, 22) });
+            var ds = dust.shape;
+            ds.shapeType = ParticleSystemShapeType.Circle;
+            ds.radius = 4 * size;
+            ds.rotation = new Vector3(-90, 0, 0);
+            ds.radiusThickness = 0;
+            var dd = dust.limitVelocityOverLifetime;
+            dd.enabled = true;
+            dd.drag = 1.2f;
+            var dc = dust.colorOverLifetime;
+            dc.enabled = true;
+            dc.color = Fade((new Color(.4f, .3f, .22f, .7f), 0), (new Color(.2f, .19f, .18f, .4f), .5f), (new Color(.15f, .15f, .15f, 0), 1));
+            var dsz = dust.sizeOverLifetime;
+            dsz.enabled = true;
+            dsz.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, .6f, 1, 1.8f));
+            dust.gameObject.SetActive(true);
+            dust.Play();
         }
 
         void Smoke(Vector3 p, float size)

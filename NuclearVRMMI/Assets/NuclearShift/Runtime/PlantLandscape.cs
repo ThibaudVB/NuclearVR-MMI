@@ -8,7 +8,7 @@ namespace NuclearShift
     /// </summary>
     public sealed class PlantLandscape : MonoBehaviour
     {
-        public const int CurrentVersion = 4;
+        public const int CurrentVersion = 7;
         public int version;
         public int triangles;
     }

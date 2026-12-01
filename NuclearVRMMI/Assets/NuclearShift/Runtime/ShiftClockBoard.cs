@@ -16,6 +16,9 @@ namespace NuclearShift
         Image frame;
         int shownKey = int.MinValue;
 
+        /// <summary>Échelle de l'afficheur (440 × 150 unités → 22 × 7,5 cm) et hauteur au-dessus du libellé PUISSANCE.</summary>
+        const float BoardScale = .0006f, AboveDial = .058f, AboveReadout = .215f;
+
         static readonly Color Calm = new Color(.35f, 1f, .55f), Hurry = new Color(1f, .62f, .15f), Danger = new Color(1f, .2f, .12f), Dim = new Color(.6f, .72f, .8f);
 
         /// <summary>Crée l'horloge au-dessus de l'écran « PUISSANCE » (ou devant la caméra à défaut).</summary>
@@ -28,7 +31,7 @@ namespace NuclearShift
             root.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
             rect.sizeDelta = new Vector2(440, 150);
             rect.localScale = Vector3.one * .001f;
-            Place(rect);
+            Place(rect, game);
 
             board.frame = Panel(rect, "Frame", Vector2.zero, new Vector2(440, 150), new Color(.25f, .82f, 1f, .55f));
             Panel(rect, "Back", Vector2.zero, new Vector2(432, 142), new Color(.02f, .035f, .05f, .96f));
@@ -38,22 +41,43 @@ namespace NuclearShift
             return board;
         }
 
-        static void Place(RectTransform rect)
+        static void Place(RectTransform rect, RepairGameController game)
         {
             TMP_Text anchor = null;
             var cam = Camera.main;
+            // 1) L'afficheur de valeur du cadran PUISSANCE (« CRAN n ») : l'horloge se pose sur le haut du cadran.
+            var readout = game != null && game.gaugeReadouts != null && game.gaugeReadouts.Length > 0 ? game.gaugeReadouts[0] : null;
+            if (readout != null && readout.gameObject.activeInHierarchy)
+            {
+                var a = readout.transform;
+                readout.ForceMeshUpdate();
+                var center = a.TransformPoint(readout.textBounds.center);
+                rect.localScale = Vector3.one * BoardScale;
+                rect.SetPositionAndRotation(center + a.up * AboveReadout - a.forward * .006f, a.rotation);
+                Debug.Log($"ShiftClockBoard: posé sur le cadran PUISSANCE ({center}).");
+                return;
+            }
             float best = float.NegativeInfinity;
             foreach (var t in FindObjectsByType<TMP_Text>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
             {
-                if (t.text == null || t.text.Trim().ToUpperInvariant() != "PUISSANCE") continue;
+                if (t.GetComponentInParent<ShiftClockBoard>() != null) continue;
+                string label = (t.text ?? "").Trim().ToUpperInvariant();
+                if (label != "PUISSANCE" && !(label.StartsWith("PUISSANCE") && label.Length < 14)) continue;
                 // L'écran le plus en face de la caméra.
                 float score = cam != null ? Vector3.Dot(cam.transform.forward, (t.transform.position - cam.transform.position).normalized) : 0;
                 if (score > best) { best = score; anchor = t; }
             }
             if (anchor != null)
             {
+                // Petit afficheur posé juste au-dessus du cadran PUISSANCE, dans le même plan incliné.
+                // Le pivot du libellé n'est pas forcément sur le texte : on se cale sur le texte affiché.
                 var a = anchor.transform;
-                rect.SetPositionAndRotation(a.position + a.up * .2f - a.forward * .01f, a.rotation);
+                anchor.ForceMeshUpdate();
+                var b = anchor.textBounds;
+                var top = a.TransformPoint(new Vector3(b.center.x, b.max.y, b.center.z));
+                rect.localScale = Vector3.one * BoardScale;
+                rect.SetPositionAndRotation(top + a.up * AboveDial - a.forward * .006f, a.rotation);
+                Debug.Log($"ShiftClockBoard: posé au-dessus de « {anchor.name} » ({top}).");
                 return;
             }
             // À défaut : devant le joueur, un peu au-dessus des yeux.

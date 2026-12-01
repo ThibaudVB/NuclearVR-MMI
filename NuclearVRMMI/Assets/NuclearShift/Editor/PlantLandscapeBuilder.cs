@@ -64,7 +64,16 @@ namespace NuclearShift.Editor
             if (systems != null) systems.Refresh();
             Shot("outside.png", new Vector3(0, 2.2f, 3), new Vector3(4, 0, 0), 90);
             Shot("aerial.png", new Vector3(0, 70, -60), new Vector3(28, 0, 0), 75);
+            Shot("cars.png", new Vector3(4, 2.4f, 23), new Vector3(14, 25, 0), 55);
+            Shot("parking.png", new Vector3(15, 4.5f, 9.8f), new Vector3(28, 0, 0), 60);
+            Shot("plane.png", new Vector3(-14, 101, 262), new Vector3(12, 30, 0), 60);
+            // Plans de la salle utilisés par le fond du menu (PlantMenuBackdrop).
+            RoomShot("menu-salle.png", new Vector3(-.85f, 1.95f, -1.4f), new Vector3(0, 1f, .7f), 52);
+            RoomShot("menu-baie.png", new Vector3(0, 2.2f, -1.5f), new Vector3(0, 1.1f, 1.2f), 58);
         }
+
+        static void RoomShot(string file, Vector3 position, Vector3 look, float fov) =>
+            Shot(file, position, Quaternion.LookRotation(look - position).eulerAngles, fov);
 
         static void Shot(string file, Vector3 position, Vector3 euler, float fov)
         {
@@ -149,6 +158,8 @@ namespace NuclearShift.Editor
             var skyRenderer = Emit(root.transform, "Landscape_Sky", sky, skyMat, ref tris);
 
             foreach (var (top, scale) in towers) Vapour(root.transform, top, scale);
+            Plane(root.transform, landMat, ref tris);
+            BrightenSuppliedTowers(systems);
 
             HideOldExterior(systems);
             MoveSuppliedTower(systems, "Tour_Refroidissement_01", new Vector3(26, 0, 128));
@@ -248,6 +259,50 @@ namespace NuclearShift.Editor
                 line.SetPositions(points);
                 EditorUtility.SetDirty(line);
             }
+        }
+
+        /// <summary>Avion de ligne qui passe au loin : feux de navigation rouge / vert, flash blanc, balise rouge.</summary>
+        static void Plane(Transform parent, Material mat, ref int tris)
+        {
+            var k = new Kit();
+            AirlinerModel(k);
+            var renderer = Emit(parent, "Landscape_Plane", k, mat, ref tris);
+            renderer.gameObject.AddComponent<PlantSkyTraffic>();
+            renderer.transform.SetPositionAndRotation(new Vector3(0, 95, 285), Quaternion.LookRotation(Vector3.right));
+            // Circulation sur la route du site : deux voitures phares allumés, une par voie.
+            var paints = new[] { new Color(.75f, .77f, .8f), new Color(.6f, .1f, .08f) };
+            for (int i = 0; i < 2; i++)
+            {
+                var car = new Kit();
+                CarModel(car, Vector3.zero, Quaternion.identity, paints[i], i, true);
+                var r = Emit(parent, "Landscape_Car_" + i, car, mat, ref tris);
+                var road = r.gameObject.AddComponent<PlantRoadTraffic>();
+                road.lane = i == 0 ? 31.1f : 33.9f;
+                road.direction = i == 0 ? 1 : -1;
+                road.speed = i == 0 ? 11 : 9;
+                road.offset = i * 9;
+                road.ground = G + .05f;
+                r.transform.SetPositionAndRotation(new Vector3(i == 0 ? -6 : 10, road.ground, road.lane), Quaternion.LookRotation(new Vector3(road.direction, 0, 0)));
+            }
+        }
+
+        /// <summary>Tours d'origine : béton plus clair et projecteurs qui éclairent toute la coque.</summary>
+        static void BrightenSuppliedTowers(RepairMapSystems systems)
+        {
+            var beton = AssetDatabase.LoadAssetAtPath<Material>("Assets/NuclearShift/ControlRoomMap/Materials/Tour_Beton.mat");
+            if (beton != null)
+            {
+                beton.SetColor("_BaseColor", new Color(.66f, .68f, .70f));
+                EditorUtility.SetDirty(beton);
+            }
+            foreach (var light in systems.GetComponentsInChildren<Light>(true))
+                if (light.name.StartsWith("TowerFloodlight"))
+                {
+                    light.range = 62;
+                    var p = light.transform.position;
+                    light.transform.position = new Vector3(p.x, 4, p.z);
+                    EditorUtility.SetDirty(light);
+                }
         }
 
         static void Atmosphere()
@@ -473,8 +528,8 @@ namespace NuclearShift.Editor
             Color[] paints = { White, White, new Color(.7f, .72f, .74f), new Color(.08f, .09f, .1f), new Color(.14f, .22f, .42f), new Color(.6f, .1f, .08f), new Color(.4f, .42f, .44f) };
             for (int i = 0; i < 7; i++)
             {
-                if (rng.NextDouble() < .8) Car(k, 6.8f + i * 2.6f, 17.4f, 0, paints[rng.Next(paints.Length)]);
-                if (rng.NextDouble() < .7) Car(k, 6.8f + i * 2.6f, 24.6f, 180, paints[rng.Next(paints.Length)]);
+                if (rng.NextDouble() < .8) Car(k, 6.8f + i * 2.6f, 17.4f, 0, paints[rng.Next(paints.Length)], rng.Next(3) == 0 ? 1 : 0);
+                if (rng.NextDouble() < .7) Car(k, 6.8f + i * 2.6f, 24.6f, 180, i % 3 == 1 ? White : paints[rng.Next(paints.Length)], i % 3 == 1 ? 2 : rng.Next(2));
             }
             Lamp(k, 9, 21, Vector3.right);
             Lamp(k, 21, 21, Vector3.left);
@@ -519,12 +574,114 @@ namespace NuclearShift.Editor
             }
         }
 
-        static void Car(Kit k, float x, float z, float yaw, Color paint)
+        static void Car(Kit k, float x, float z, float yaw, Color paint, int style = 0) =>
+            CarModel(k, new Vector3(x, G, z), Quaternion.Euler(0, yaw, 0), paint, style, false);
+
+        /// <summary>
+        /// Voiture low poly sculptée : carrosserie extrudée d'après une silhouette de profil (capot, pare-brise,
+        /// toit, coffre), habitacle rétréci vers le toit, vitres, roues à jantes, optiques. L'avant est +Z local.
+        /// style 0 = berline compacte, 1 = break, 2 = utilitaire.
+        /// </summary>
+        static void CarModel(Kit k, Vector3 origin, Quaternion q, Color paint, int style, bool lightsOn)
         {
-            var q = Quaternion.Euler(0, yaw, 0);
-            k.Box(new Vector3(x, G + .55f, z), new Vector3(1.8f, .7f, 4.3f), yaw, paint);
-            k.Box(new Vector3(x, G + 1.15f, z) + q * new Vector3(0, 0, -.25f), new Vector3(1.6f, .52f, 2.2f), yaw, Glass, paint);
-            k.Box(new Vector3(x, G + .17f, z), new Vector3(1.7f, .34f, 3.6f), yaw, new Color(.03f, .03f, .03f));
+            var under = new Color(.05f, .05f, .055f);
+            var trim = new Color(.16f, .17f, .18f);
+            Vector2[] body, cabin;
+            float bodyHw, roofHw, wheelR, axle;
+            switch (style)
+            {
+                case 1:
+                    body = new[] { new Vector2(-2.25f, .36f), new Vector2(2.25f, .36f), new Vector2(2.32f, .68f), new Vector2(2.12f, .9f), new Vector2(1.0f, 1.02f), new Vector2(-2.2f, 1.06f), new Vector2(-2.32f, .7f) };
+                    cabin = new[] { new Vector2(1.0f, 1.02f), new Vector2(.3f, 1.55f), new Vector2(-2.0f, 1.58f), new Vector2(-2.2f, 1.06f) };
+                    bodyHw = .92f; roofHw = .74f; wheelR = .34f; axle = 1.42f;
+                    break;
+                case 2:
+                    body = new[] { new Vector2(-2.55f, .42f), new Vector2(2.5f, .42f), new Vector2(2.58f, .78f), new Vector2(2.4f, 1.08f), new Vector2(1.65f, 1.18f), new Vector2(-2.58f, 1.18f), new Vector2(-2.62f, .78f) };
+                    cabin = new[] { new Vector2(1.65f, 1.18f), new Vector2(.95f, 2.08f), new Vector2(-2.5f, 2.12f), new Vector2(-2.58f, 1.18f) };
+                    bodyHw = 1.0f; roofHw = .95f; wheelR = .37f; axle = 1.62f;
+                    break;
+                default:
+                    body = new[] { new Vector2(-2.1f, .33f), new Vector2(2.1f, .33f), new Vector2(2.16f, .62f), new Vector2(2.0f, .82f), new Vector2(.92f, .95f), new Vector2(-1.62f, .99f), new Vector2(-2.06f, .9f), new Vector2(-2.16f, .62f) };
+                    cabin = new[] { new Vector2(.92f, .95f), new Vector2(.12f, 1.42f), new Vector2(-1.05f, 1.44f), new Vector2(-1.62f, .99f) };
+                    bodyHw = .88f; roofHw = .7f; wheelR = .32f; axle = 1.32f;
+                    break;
+            }
+            // Carrosserie : bas de caisse sombre, pare-chocs gris, le reste en couleur.
+            var bodyHws = new float[body.Length];
+            for (int i = 0; i < body.Length; i++) bodyHws[i] = bodyHw;
+            k.Prism(origin, q, body, bodyHws, paint, i => i == 0 ? under : i == 1 || i == body.Length - 1 ? trim : paint);
+            // Habitacle : vitré sur les côtés (utilitaire : tôlé à l'arrière), pare-brise et lunette en verre.
+            var cabinHws = new float[cabin.Length];
+            for (int i = 0; i < cabin.Length; i++) cabinHws[i] = Mathf.Lerp(bodyHw - .05f, roofHw, Mathf.InverseLerp(cabin[0].y, cabin[1].y, cabin[i].y));
+            k.Prism(origin, q, cabin, cabinHws, style == 2 ? paint : Glass, i => i == 1 ? paint : i == 3 ? paint : Glass);
+            if (style == 2)
+            {
+                // Vitres latérales avant de l'utilitaire.
+                foreach (float s in new[] { -1f, 1f })
+                {
+                    float wx = s * (bodyHw - .02f);
+                    k.Quad(origin + q * new Vector3(wx, 1.3f, 1.55f), origin + q * new Vector3(wx, 1.3f, .55f), origin + q * new Vector3(wx, 1.95f, .55f), origin + q * new Vector3(wx, 1.95f, 1.05f),
+                        q * new Vector3(s, 0, 0), Glass);
+                }
+            }
+            else
+            {
+                // Montant central (pilier B) en couleur.
+                float mz = Mathf.Lerp(cabin[0].x, cabin[3].x, .5f);
+                foreach (float s in new[] { -1f, 1f })
+                {
+                    float wx = s * (Mathf.Lerp(bodyHw, roofHw, .5f) + .01f);
+                    k.Quad(origin + q * new Vector3(wx, cabin[3].y, mz - .07f), origin + q * new Vector3(wx, cabin[3].y, mz + .07f),
+                        origin + q * new Vector3(wx, cabin[2].y - .02f, mz + .07f), origin + q * new Vector3(wx, cabin[2].y - .02f, mz - .07f), q * new Vector3(s, 0, 0), paint);
+                }
+            }
+            // Roues.
+            foreach (float s in new[] { -1f, 1f })
+                foreach (float az in new[] { -axle, axle })
+                    k.Wheel(origin + q * new Vector3(s * (bodyHw - .1f), wheelR, az), q * new Vector3(s, 0, 0), wheelR, .24f);
+            // Optiques : phares à l'avant, feux rouges à l'arrière.
+            float front = body[1].x + .02f, rear = body[0].x - .02f, ly = Mathf.Lerp(body[1].y, body[3].y, .55f);
+            foreach (float s in new[] { -1f, 1f })
+            {
+                var hc = origin + q * new Vector3(s * (bodyHw - .28f), ly, front + .06f);
+                var tc = origin + q * new Vector3(s * (bodyHw - .2f), ly + .05f, rear - .02f);
+                k.Box(hc, new Vector3(.36f, .14f, .06f), q.eulerAngles.y, new Color(1f, .95f, .82f), null, lightsOn ? 6 : .15f);
+                k.Box(tc, new Vector3(.3f, .12f, .06f), q.eulerAngles.y, new Color(.85f, .06f, .04f), null, lightsOn ? 3 : .08f);
+            }
+        }
+
+        /// <summary>Avion de ligne low poly (pas de marque) : fuselage profilé, ailes en flèche, réacteurs, empennage.</summary>
+        static void AirlinerModel(Kit k)
+        {
+            var white = new Color(.86f, .88f, .9f);
+            var grey = new Color(.55f, .58f, .62f);
+            var tail = new Color(.16f, .3f, .55f);
+            var dark = new Color(.1f, .11f, .13f);
+            // Fuselage : du cône de queue (−Z) au nez (+Z), le dessous de la queue remonte.
+            float[] zs = { -19, -16, -11, -6, 9, 13.5f, 16.2f, 18 };
+            float[] rs = { .3f, 1.15f, 1.85f, 1.95f, 1.95f, 1.75f, 1.1f, .25f };
+            float[] ys = { 1.55f, 1.15f, .35f, 0, 0, -.05f, -.22f, -.38f };
+            k.LoftZ(zs, rs, ys, 14, i => i == 0 ? grey : white);
+            // Pare-brise : bandeau sombre sur le haut du nez.
+            k.Quad(new Vector3(-.95f, .95f, 14.6f), new Vector3(.95f, .95f, 14.6f), new Vector3(.75f, .7f, 15.9f), new Vector3(-.75f, .7f, 15.9f), new Vector3(0, 1, .8f), dark);
+            // Ailes (dièdre, flèche), stabilisateurs, dérive.
+            foreach (float s in new[] { -1f, 1f })
+            {
+                k.Fin(new Vector3(s * 1.7f, -.75f, 4.2f), new Vector3(s * 1.7f, -.75f, -3.4f), new Vector3(s * 17.5f, .55f, -4.6f), new Vector3(s * 17.5f, .55f, -6.6f), .55f, .16f, Vector3.up, grey);
+                k.Fin(new Vector3(s * .7f, 1.25f, -13.6f), new Vector3(s * .7f, 1.25f, -17.6f), new Vector3(s * 6.2f, 1.55f, -17.4f), new Vector3(s * 6.2f, 1.55f, -18.9f), .3f, .1f, Vector3.up, grey);
+                // Réacteur sous l'aile, avec son mât.
+                k.LoftZ(new[] { 1.2f, 2f, 5.6f, 6.6f }, new[] { .75f, 1.05f, 1.0f, .55f }, new[] { -1.75f, -1.75f, -1.75f, -1.75f }, 10, i => i == 0 ? dark : white, s * 6.2f);
+                k.Fin(new Vector3(s * 6.2f, -1.0f, 5.0f), new Vector3(s * 6.2f, -1.0f, 1.6f), new Vector3(s * 6.2f, -.3f, 3.6f), new Vector3(s * 6.2f, -.3f, .4f), .25f, .2f, Vector3.right, grey);
+            }
+            k.Fin(new Vector3(0, 1.6f, -11.8f), new Vector3(0, 1.6f, -17.6f), new Vector3(0, 7.8f, -16.4f), new Vector3(0, 7.8f, -18.7f), .35f, .12f, Vector3.right, tail);
+            // Feux : navigation rouge (gauche) / verte (droite), flashs blancs, balises rouges dessus et dessous.
+            k.Box(new Vector3(-17.6f, .6f, -5.2f), Vector3.one * .45f, 0, RedLight, null, 12);
+            k.Box(new Vector3(17.6f, .6f, -5.2f), Vector3.one * .45f, 0, new Color(.2f, 1f, .35f), null, 12);
+            k.Box(new Vector3(-17.6f, .6f, -6.2f), Vector3.one * .4f, 0, White, null, 18, 2.42f);
+            k.Box(new Vector3(17.6f, .6f, -6.2f), Vector3.one * .4f, 0, White, null, 18, 2.42f);
+            k.Box(new Vector3(0, 1.7f, -19.2f), Vector3.one * .4f, 0, White, null, 18, 2.3f);
+            k.Box(new Vector3(0, 2.05f, -2), Vector3.one * .4f, 0, RedLight, null, 10, .6f);
+            k.Box(new Vector3(0, -2.05f, 2), Vector3.one * .4f, 0, RedLight, null, 10, .1f);
         }
 
         static void Lamp(Kit k, float x, float z, Vector3 arm, float h = 9)
@@ -635,8 +792,7 @@ namespace NuclearShift.Editor
             // Sas d'accès matériel face au joueur.
             k.Box(o + new Vector3(0, 9, -Rr - .6f), new Vector3(5.5f, 5.5f, 1.6f), 0, ConcreteDark);
             // Feux d'obstacle au sommet.
-            k.Box(o + Vector3.up * (H + Rr + .3f), new Vector3(.7f, .6f, .7f), 0, RedLight, null, 3, .1f + x * .001f);
-        }
+            k.Box(o + Vector3.up * (H + Rr + .3f), new Vector3(.7f, .6f, .7f), 0, RedLight, null, 3, .1f + x * .001f);        }
 
         static void TurbineHall(Kit k, Rng rng, float x, float z, float w, float d, float h)
         {
@@ -686,8 +842,7 @@ namespace NuclearShift.Editor
             }
             foreach (float y in new[] { H + .2f, H * .55f })
                 for (int i = 0; i < 2; i++)
-                    k.Box(new Vector3(x + (i == 0 ? -1.6f : 1.6f), G + y, z - .4f), new Vector3(.45f, .45f, .45f), 0, RedLight, null, 3, phase);
-        }
+                    k.Box(new Vector3(x + (i == 0 ? -1.6f : 1.6f), G + y, z - .4f), new Vector3(.45f, .45f, .45f), 0, RedLight, null, 3, phase);        }
 
         static Vector3 CoolingTower(Kit k, Rng rng, float x, float z, float s)
         {
@@ -704,9 +859,9 @@ namespace NuclearShift.Editor
                 cs[i] = Color.Lerp(TowerC, TowerStain, Smooth(Mathf.InverseLerp(.55f, 1, f[i]))) * R(rng, .96f, 1.04f);
             }
             var o = new Vector3(x, G, z);
-            k.Lathe(o, hs, rs, 44, i => cs[i]);
-            k.Lathe(o, new[] { H, H + .5f, H + .5f }, new[] { rs[rs.Length - 1], rs[rs.Length - 1] + .15f, rs[rs.Length - 1] - .3f }, 44, i => ConcreteDark);
-            float r0 = rs[0];
+            // Coque éclairée par des projecteurs au pied : lumineuse en bas, plus sombre vers le sommet.
+            k.Lathe(o, hs, rs, 44, i => cs[i] * 1.15f, 0, i => Mathf.Lerp(.55f, .12f, f[i]));
+            k.Lathe(o, new[] { H, H + .5f, H + .5f }, new[] { rs[rs.Length - 1], rs[rs.Length - 1] + .15f, rs[rs.Length - 1] - .3f }, 44, i => ConcreteDark);            float r0 = rs[0];
             for (int j = 0; j < 40; j++)
             {
                 float a = j * Mathf.PI * 2 / 40, da = Mathf.PI / 40;
@@ -772,8 +927,7 @@ namespace NuclearShift.Editor
             k.Beam(trolley, new Vector3(trolley.x, G + 20, trolley.z), .05f, SteelDark);
             k.Box(new Vector3(trolley.x, G + 19.5f, trolley.z), new Vector3(.6f, 1, .4f), yawDeg, Yellow);
             k.Box(apex + Vector3.up * .3f, new Vector3(.6f, .6f, .6f), 0, RedLight, null, 3, .5f);
-            k.Box(Up(jib) + Vector3.up * .3f, new Vector3(.5f, .5f, .5f), 0, RedLight, null, 3, .55f);
-        }
+            k.Box(Up(jib) + Vector3.up * .3f, new Vector3(.5f, .5f, .5f), 0, RedLight, null, 3, .55f);        }
 
         static void Switchyard(Kit k, Rng rng)
         {
@@ -1129,7 +1283,7 @@ namespace NuclearShift.Editor
                 }
             }
 
-            public void Lathe(Vector3 o, float[] h, float[] r, int seg, Func<int, Color> ring, float emit = 0)
+            public void Lathe(Vector3 o, float[] h, float[] r, int seg, Func<int, Color> ring, float emit = 0, Func<int, float> ringEmit = null)
             {
                 int rings = h.Length, start = v.Count;
                 for (int i = 0; i < rings; i++)
@@ -1137,13 +1291,14 @@ namespace NuclearShift.Editor
                     int p = Mathf.Max(0, i - 1), q = Mathf.Min(rings - 1, i + 1);
                     float dy = h[q] - h[p], dr = r[q] - r[p];
                     var col = ring(i);
+                    float e = ringEmit != null ? ringEmit(i) : emit;
                     for (int s = 0; s <= seg; s++)
                     {
                         float a = s * Mathf.PI * 2 / seg;
                         var radial = new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a));
                         var normal = radial * dy - Vector3.up * dr;
                         if (normal.sqrMagnitude < 1e-8f) normal = Vector3.up;
-                        Vert(o + radial * r[i] + Vector3.up * h[i], normal.normalized, col, emit);
+                        Vert(o + radial * r[i] + Vector3.up * h[i], normal.normalized, col, e);
                     }
                 }
                 for (int i = 0; i + 1 < rings; i++)
@@ -1181,6 +1336,129 @@ namespace NuclearShift.Editor
                 var right = Vector3.Cross(Vector3.up, f).normalized * (size * .5f);
                 var up = Vector3.up * (size * .5f);
                 Quad(p - right - up, p + right - up, p + right + up, p - right + up, f, col, emit, blink);
+            }
+
+            /// <summary>
+            /// Profil latéral (x = longueur vers l'avant, y = hauteur) extrudé en largeur, demi-largeur par point
+            /// (habitacle qui se resserre vers le toit). Flancs en éventail, pourtour en bandes de couleur par arête.
+            /// </summary>
+            public void Prism(Vector3 o, Quaternion q, Vector2[] prof, float[] hw, Color side, Func<int, Color> edge)
+            {
+                int n = prof.Length;
+                var c = Vector2.zero;
+                foreach (var p in prof) c += p;
+                c /= n;
+                float avg = 0;
+                foreach (var h in hw) avg += h;
+                avg /= n;
+                Vector3 W(float x, Vector2 p) => o + q * new Vector3(x, p.y, p.x);
+                foreach (float s in new[] { -1f, 1f })
+                {
+                    var nrm = q * new Vector3(s, 0, 0);
+                    int ci = Vert(W(s * avg, c), nrm, side);
+                    int first = v.Count;
+                    for (int i = 0; i <= n; i++) Vert(W(s * hw[i % n], prof[i % n]), nrm, side);
+                    for (int i = 0; i < n; i++) Tri(ci, first + i, first + i + 1);
+                }
+                for (int i = 0; i < n; i++)
+                {
+                    int j = (i + 1) % n;
+                    var d = prof[j] - prof[i];
+                    var n2 = new Vector2(d.y, -d.x);
+                    if (Vector2.Dot(n2, (prof[i] + prof[j]) * .5f - c) < 0) n2 = -n2;
+                    Quad(W(-hw[i], prof[i]), W(-hw[j], prof[j]), W(hw[j], prof[j]), W(hw[i], prof[i]), q * new Vector3(0, n2.y, n2.x), edge(i));
+                }
+            }
+
+            /// <summary>Roue : pneu à pans, flanc extérieur, jante claire. <paramref name="axis"/> pointe vers l'extérieur.</summary>
+            public void Wheel(Vector3 c, Vector3 axis, float r, float width, int seg = 10)
+            {
+                axis.Normalize();
+                var u = Vector3.up;
+                var w = Vector3.Cross(axis, u).normalized;
+                var tire = new Color(.045f, .045f, .05f);
+                var rim = new Color(.6f, .62f, .65f);
+                float ho = width * .5f;
+                Vector3 Ring(float a, float rad, float off) => c + axis * off + (u * Mathf.Cos(a) + w * Mathf.Sin(a)) * rad;
+                for (int i = 0; i < seg; i++)
+                {
+                    float a0 = i * Mathf.PI * 2 / seg, a1 = (i + 1) * Mathf.PI * 2 / seg, am = (a0 + a1) * .5f;
+                    Quad(Ring(a0, r, -ho), Ring(a1, r, -ho), Ring(a1, r, ho), Ring(a0, r, ho), u * Mathf.Cos(am) + w * Mathf.Sin(am), tire);
+                    Quad(Ring(a0, r, ho), Ring(a1, r, ho), Ring(a1, r * .62f, ho), Ring(a0, r * .62f, ho), axis, tire);
+                    TriFlat(c + axis * (ho + .015f), Ring(a0, r * .62f, ho + .01f), Ring(a1, r * .62f, ho + .01f), axis, rim);
+                }
+            }
+
+            /// <summary>Corps de révolution le long de Z (fuselage, nacelle) : rayon et hauteur du centre par station.</summary>
+            public void LoftZ(float[] z, float[] r, float[] y, int seg, Func<int, Color> ring, float x = 0)
+            {
+                int n = z.Length, start = v.Count;
+                for (int i = 0; i < n; i++)
+                {
+                    int p = Mathf.Max(0, i - 1), q = Mathf.Min(n - 1, i + 1);
+                    float dz = z[q] - z[p], dr = r[q] - r[p];
+                    var col = ring(i);
+                    for (int s = 0; s <= seg; s++)
+                    {
+                        float a = s * Mathf.PI * 2 / seg;
+                        var radial = new Vector3(Mathf.Sin(a), Mathf.Cos(a), 0);
+                        var normal = radial * dz - Vector3.forward * dr;
+                        Vert(new Vector3(x, y[i], z[i]) + radial * r[i], normal.sqrMagnitude > 1e-8f ? normal.normalized : radial, col);
+                    }
+                }
+                for (int i = 0; i + 1 < n; i++)
+                    for (int s = 0; s < seg; s++)
+                    {
+                        int a = start + i * (seg + 1) + s, b = a + 1, cc = a + seg + 1, d = cc + 1;
+                        Tri(a, b, d);
+                        Tri(a, d, cc);
+                    }
+                // Bouchons aux deux bouts.
+                foreach (var (i, dir) in new[] { (0, -1f), (n - 1, 1f) })
+                {
+                    var center = new Vector3(x, y[i], z[i] + dir * r[i] * .4f);
+                    for (int s = 0; s < seg; s++)
+                    {
+                        float a0 = s * Mathf.PI * 2 / seg, a1 = (s + 1) * Mathf.PI * 2 / seg;
+                        TriFlat(center, new Vector3(x, y[i], z[i]) + new Vector3(Mathf.Sin(a0), Mathf.Cos(a0), 0) * r[i],
+                            new Vector3(x, y[i], z[i]) + new Vector3(Mathf.Sin(a1), Mathf.Cos(a1), 0) * r[i], Vector3.forward * dir, ring(i));
+                    }
+                }
+            }
+
+            /// <summary>
+            /// Surface portante effilée (aile, stabilisateur, dérive, mât) : emplanture et saumon donnés par leurs bords
+            /// d'attaque et de fuite, épaisseur selon <paramref name="axis"/>, bord de fuite aminci.
+            /// </summary>
+            public void Fin(Vector3 rootLE, Vector3 rootTE, Vector3 tipLE, Vector3 tipTE, float rootThick, float tipThick, Vector3 axis, Color col)
+            {
+                axis.Normalize();
+                Vector3 A(Vector3 p, float t, float s) => p + axis * (t * .5f * s);
+                var rlT = A(rootLE, rootThick, 1); var rtT = A(rootTE, rootThick * .3f, 1); var tlT = A(tipLE, tipThick, 1); var ttT = A(tipTE, tipThick * .3f, 1);
+                var rlB = A(rootLE, rootThick, -1); var rtB = A(rootTE, rootThick * .3f, -1); var tlB = A(tipLE, tipThick, -1); var ttB = A(tipTE, tipThick * .3f, -1);
+                var lead = ((rootLE + tipLE) - (rootTE + tipTE)).normalized;
+                var tip = ((tipLE + tipTE) - (rootLE + rootTE)).normalized;
+                Quad(rlT, tlT, ttT, rtT, axis, col);
+                Quad(rlB, tlB, ttB, rtB, -axis, col * .85f);
+                Quad(rlT, tlT, tlB, rlB, lead, col);
+                Quad(rtT, ttT, ttB, rtB, -lead, col * .9f);
+                Quad(tlT, ttT, ttB, tlB, tip, col);
+            }
+
+            /// <summary>Disque lumineux rond tourné vers le joueur (feux d'obstacle, avion).</summary>
+            public void Disc(Vector3 p, float radius, Color col, float emit, float blink = 0, int seg = 10)
+            {
+                var f = (Eye - p).normalized;
+                var right = Vector3.Cross(Vector3.up, f).normalized * radius;
+                var up = Vector3.Cross(f, right).normalized * radius;
+                int c0 = Vert(p, f, col, emit, blink);
+                int first = v.Count;
+                for (int s = 0; s <= seg; s++)
+                {
+                    float a = s * Mathf.PI * 2 / seg;
+                    Vert(p + right * Mathf.Cos(a) + up * Mathf.Sin(a), f, col, emit, blink);
+                }
+                for (int s = 0; s < seg; s++) Tri(c0, first + s, first + s + 1);
             }
 
             /// <summary>Petit lampadaire générique (mât + tête au sodium + halo).</summary>

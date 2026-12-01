@@ -15,6 +15,8 @@ namespace NuclearShift
     public sealed class RepairTablet : MonoBehaviour
     {
         public const int Width = 512, Height = 683;
+        /// <summary>L'image de l'écran fait Width×Height × ce facteur (1024×1366).</summary>
+        public const int ScreenSupersample = 2;
         /// <summary>Version de la disposition (zones tactiles) : l'installeur la repose si elle a changé.</summary>
         public const int CurrentLayout = 2;
         public static readonly JournalControl[] Pages = RepairRound.IncidentControls;
@@ -31,16 +33,20 @@ namespace NuclearShift
         };
 
         // Disposition (pixels, origine en haut à gauche).
-        const float HeaderBottom = 104, PanelTop = 144, PanelBottom = 474, ValueTop = 486, ValueBottom = 576, FooterTop = 592;
-        const float PanelLeft = 24, PanelRight = 488;
         const float ShiftStartSeconds = 6 * 3600 + 55 * 60;
 
-        // Palette de l'écran.
-        static readonly Color Bg0 = new Color(.035f, .06f, .085f), Bg1 = new Color(.02f, .035f, .05f), Bar = new Color(.05f, .09f, .12f);
-        static readonly Color Panel = new Color(.075f, .12f, .16f), PanelLine = new Color(.16f, .26f, .33f);
-        static readonly Color Accent = new Color(.25f, .82f, 1f), Good = new Color(.28f, .9f, .48f), Warn = new Color(1f, .62f, .15f);
-        static readonly Color Dim = new Color(.45f, .55f, .62f), Ink = new Color(.92f, .96f, 1f), Hot = new Color(1f, .22f, .14f);
-        static readonly Color Metal = new Color(.75f, .8f, .85f), Plate = new Color(.13f, .17f, .2f), Hole = new Color(.02f, .03f, .04f);
+        // Palette : fiche papier plastifiée dans une tablette de terrain.
+        const float PaperTop = 52, PaperBottom = 600;
+        static readonly Color ChromeTone = new Color(.105f, .11f, .115f), ChromeLine = new Color(.22f, .23f, .24f);
+        static readonly Color PaperTone = new Color(.91f, .89f, .83f), GridTone = new Color(.42f, .6f, .74f, .2f);
+        static readonly Color Ink = new Color(.1f, .11f, .12f), Pencil = new Color(.4f, .41f, .42f), Faint = new Color(.1f, .11f, .12f, .32f);
+        static readonly Color Marker = new Color(.8f, .12f, .09f), Highlight = new Color(1f, .85f, .15f, .5f);
+        static readonly Color OkInk = new Color(.1f, .45f, .2f), Stamped = new Color(.7f, .12f, .1f);
+        static readonly Color StatusText = new Color(.9f, .9f, .86f), Dim = new Color(.58f, .58f, .55f);
+        static readonly Color Good = new Color(.45f, .86f, .52f), Warn = new Color(1f, .66f, .2f), Hot = new Color(1f, .32f, .22f);
+        // Couleur de l'intercalaire de chaque fiche (pompes, puissance, fusibles, capteurs, vanne).
+        static readonly Color[] TabTones =
+            { new Color(.28f, .47f, .74f), new Color(.8f, .28f, .22f), new Color(.92f, .74f, .16f), new Color(.3f, .6f, .36f), new Color(.92f, .52f, .16f) };
         static readonly Color[] FuseColors =
             { new Color(.9f, .12f, .08f), new Color(.12f, .38f, .95f), new Color(.12f, .75f, .3f), new Color(1f, .78f, .08f) };
 
@@ -144,7 +150,7 @@ namespace NuclearShift
             if (screen == null) return;
 
             usedLabels = 0;
-            painter.Gradient(Bg0, Bg1);
+            painter.Paper(PaperTone, GridTone, 16);
             switch (Mode)
             {
                 case View.Welcome: DrawWelcome(); break;
@@ -194,26 +200,100 @@ namespace NuclearShift
 
         // ---------------------------------------------------------------- écrans
 
-        void Header(string title)
+        // L'écran est une fiche d'exploitation papier, plastifiée, glissée dans une tablette durcie :
+        // bandeau d'état de l'appareil en haut, intercalaires de classeur en bas, et entre les deux
+        // un document imprimé (schémas à l'encre) annoté par l'équipe (feutre rouge, surligneur, tampon).
+
+        void Chrome()
         {
             var p = painter;
-            p.RoundRect(0, 0, Width, HeaderBottom, 0, Bar);
-            p.Line(0, HeaderBottom, Width, HeaderBottom, 2, Accent * .6f);
-            Label("<b>" + title + "</b>", 256, 78, 30, Ink, Align.Center, 470);
+            p.RoundRect(0, 0, Width, PaperTop, 0, ChromeTone);
+            p.Line(0, PaperTop - 1, Width, PaperTop - 1, 2, ChromeLine);
+            p.Line(0, PaperTop + 1, Width, PaperTop + 1, 3, new Color(0, 0, 0, .25f));
+            // Petits repères de l'appareil : batterie et réseau, comme sur une vraie tablette de terrain.
+            p.RoundRectOutline(232, 18, 30, 16, 3, 2, Dim);
+            p.RoundRect(235, 21, 20, 10, 2, Dim);
+            p.RoundRect(263, 22, 3, 8, 1, Dim);
+        }
+
+        void Header(string title, string sheet, string sub, int tone)
+        {
+            var p = painter;
+            if (tone >= 0) p.RoundRect(24, 68, 7, 50, 2, TabTones[tone]);
+            float left = tone >= 0 ? 42 : 26;
+            Label("<b>" + title + "</b>", left, 93, 33, Ink, Align.Left, 320 - left);
+            // Cartouche, comme en bas d'un plan.
+            p.RoundRectOutline(330, 66, 158, 56, 0, 2, Ink);
+            p.Line(330, 94, 488, 94, 1.5f, Ink);
+            Label(sheet, 409, 80, 13, Ink, Align.Center, 150);
+            Label(sub, 409, 108, 13, Pencil, Align.Center, 150);
+            p.Line(24, 132, 488, 132, 3, Ink);
+            p.Line(24, 138, 488, 138, 1, Ink);
+        }
+
+        void CropMarks(float x0, float y0, float x1, float y1)
+        {
+            var p = painter;
+            const float L = 14;
+            foreach (var (x, dx) in new[] { (x0, 1f), (x1, -1f) })
+                foreach (var (y, dy) in new[] { (y0, 1f), (y1, -1f) })
+                {
+                    p.Line(x, y, x + dx * L, y, 1.5f, Pencil);
+                    p.Line(x, y, x, y + dy * L, 1.5f, Pencil);
+                }
+        }
+
+        /// <summary>Coup de tampon encreur légèrement de travers, avec la consigne du geste en dessous.</summary>
+        void Stamp(string value, string note, Color ink, float tilt, int seed)
+        {
+            var p = painter;
+            float cx = 256, cy = 522, hw = 214, hh = 31;
+            float a = -tilt * Mathf.Deg2Rad;
+            Vector2 R(float dx, float dy) => new Vector2(cx + dx * Mathf.Cos(a) - dy * Mathf.Sin(a), cy + dx * Mathf.Sin(a) + dy * Mathf.Cos(a));
+            var faded = new Color(ink.r, ink.g, ink.b, .85f);
+            foreach (float inset in new[] { 0f, 7f })
+            {
+                var c = new[] { R(-hw + inset, -hh + inset), R(hw - inset, -hh + inset), R(hw - inset, hh - inset), R(-hw + inset, hh - inset) };
+                for (int i = 0; i < 4; i++)
+                    p.HandLine(c[i].x, c[i].y, c[(i + 1) % 4].x, c[(i + 1) % 4].y, inset == 0 ? 3.5f : 1.6f, faded, seed + i);
+            }
+            Label("<b>" + value + "</b>", cx, cy + 1, 27, ink, Align.Center, 400, 1, tilt);
+            if (!string.IsNullOrEmpty(note)) Label("<i>→ " + note + "</i>", 34, 578, 15, Ink, Align.Left, 440);
+        }
+
+        void Check(float x, float y, bool done, Color ink, int seed)
+        {
+            var p = painter;
+            p.RoundRectOutline(x - 11, y - 11, 22, 22, 2, 2, Ink);
+            if (!done) return;
+            p.HandLine(x - 9, y - 1, x - 2, y + 9, 4, ink, seed);
+            p.HandLine(x - 2, y + 9, x + 15, y - 16, 4, ink, seed + 1);
         }
 
         void DrawWelcome()
         {
-            Header("NUCLEAR SHIFT");
+            Chrome();
+            Header("CONSIGNE DE QUART", "NUIT  ·  POSTE 2", "6:55 → 7:00", -1);
             var p = painter;
-            p.RoundRect(PanelLeft, PanelTop, PanelRight - PanelLeft, PanelBottom - PanelTop, 20, Panel);
-            p.Ring(256, 230, 52, 8, Good);
-            p.Circle(256, 230, 24, Good);
-            Label("Appuyer sur <b>PRÊT</b>", 256, 322, 30, Ink, Align.Center, 430);
-            Label("Tenir de <b>6:55</b> à <b>7:00</b> sans que le cœur atteigne <b>800 °C</b>.", 256, 372, 19, Dim, Align.Center, 420, 2);
-            Label("Gyrophare <color=#FF3A2A><b>ROUGE</b></color> : ouvrir la fiche de l'outil\net le remettre au réglage affiché.", 256, 428, 19, Dim, Align.Center, 420, 2);
-            p.RoundRect(PanelLeft, ValueTop, PanelRight - PanelLeft, ValueBottom - ValueTop, 16, new Color(.05f, .12f, .16f));
-            Label("Les réglages changent à chaque partie.", 256, 531, 21, Accent, Align.Center, 430);
+            Label("<i>À lire avant la prise de poste</i>", 26, 158, 15, Pencil, Align.Left, 440);
+            string[] items =
+            {
+                "Appuyer sur <b>PRÊT</b> au pupitre.",
+                "Tenir jusqu'à <b>7:00</b> : trois rounds d'affilée.",
+                "Ne jamais laisser le cœur atteindre <b>800 °C</b>.",
+                "Gyrophare <b>rouge</b> = outil déréglé : ouvrir sa fiche et remettre le réglage.",
+            };
+            for (int i = 0; i < items.Length; i++)
+            {
+                float y = 204 + i * 64;
+                Check(44, y, false, Marker, i);
+                Label(items[i], 70, y, 19, Ink, Align.Left, 410, 2);
+            }
+            p.Highlighter(286, 316, 104, 26, Highlight, 3);
+            p.HandCircle(158, 204, 52, 22, 3.2f, Marker, 5);
+            p.HandLine(214, 190, 262, 170, 2.5f, Marker, 9);
+            Label("<i>c'est parti</i>", 268, 166, 16, Marker, Align.Left, 120, 1, 8);
+            Stamp("RÉGLAGES DIFFÉRENTS À CHAQUE ROUND", "Les fiches se mettent à jour toutes seules.", Stamped, 2f, 21);
             Footer(false);
             CurrentText = "PRÊT";
         }
@@ -222,28 +302,32 @@ namespace NuclearShift
         {
             var r = Round;
             bool won = r.Won && !r.Meltdown;
-            Header(won ? "7:00 — QUART TERMINÉ" : "FUSION DU CŒUR");
+            Chrome();
+            Header(won ? "FIN DE QUART" : "RAPPORT D'INCIDENT", won ? "RELÈVE 7:00" : "FUSION DU CŒUR", "ROUND " + (r.JournalRound + 1) + " / " + RepairRound.RoundsPerShift, -1);
             var p = painter;
-            p.RoundRect(PanelLeft, PanelTop, PanelRight - PanelLeft, PanelBottom - PanelTop, 20, Panel);
-            p.RoundRectOutline(PanelLeft, PanelTop, PanelRight - PanelLeft, PanelBottom - PanelTop, 20, 3, won ? Good : Hot);
-            if (won)
+            string[] keys = { "Heure", "Round", "Pannes réparées", "Cœur max." };
+            string[] values =
             {
-                p.Ring(256, 236, 56, 10, Good);
-                p.Line(228, 238, 250, 260, 12, Good);
-                p.Line(250, 260, 288, 214, 12, Good);
-            }
-            else
+                won ? "7:00:00" : WallClock(WallClockSeconds(r)),
+                (r.JournalRound + 1) + " / " + RepairRound.RoundsPerShift,
+                r.Repaired.ToString(),
+                Mathf.RoundToInt(500 + r.PeakCore * 300) + " °C",
+            };
+            for (int i = 0; i < keys.Length; i++)
             {
-                p.Ring(256, 236, 56, 10, Hot);
-                p.Line(232, 212, 280, 260, 12, Hot);
-                p.Line(280, 212, 232, 260, 12, Hot);
+                float y = 196 + i * 46;
+                Label(keys[i], 40, y, 18, Pencil, Align.Left, 200);
+                p.DashedLine(198, y + 8, 352, y + 8, 1.5f, 4, Pencil);
+                Label("<b>" + values[i] + "</b>", 472, y, 21, Ink, Align.Right, 140);
             }
-            Label(won ? "<b>LA CENTRALE A TENU</b>" : "<b>LA CENTRALE A EXPLOSÉ</b>", 256, 330, 30, won ? Good : Hot, Align.Center, 440);
-            Label(won ? "Les 3 rounds sont tenus : le relais arrive à 7:00." : "à " + WallClock(WallClockSeconds(r)) + "  —  round " + (r.JournalRound + 1) + " / " + RepairRound.RoundsPerShift, 256, 374, 21, Ink, Align.Center, 440);
-            Label("Pannes réparées : <b>" + r.Repaired + "</b>     Cœur max : <b>" + Mathf.RoundToInt(500 + r.PeakCore * 300) + " °C</b>",
-                256, 420, 19, Dim, Align.Center, 440);
-            p.RoundRect(PanelLeft, ValueTop, PanelRight - PanelLeft, ValueBottom - ValueTop, 16, new Color(.05f, .12f, .16f));
-            Label("Appuyer sur <b>PRÊT</b> pour rejouer", 256, 531, 24, Accent, Align.Center, 430);
+            // Grand tampon en travers du rapport.
+            var ink = won ? OkInk : Marker;
+            float cx = 256, cy = 410, a = (won ? 5 : -7) * Mathf.Deg2Rad;
+            Vector2 R(float dx, float dy) => new Vector2(cx + dx * Mathf.Cos(a) - dy * Mathf.Sin(a), cy + dx * Mathf.Sin(a) + dy * Mathf.Cos(a));
+            var corners = new[] { R(-170, -36), R(170, -36), R(170, 36), R(-170, 36) };
+            for (int i = 0; i < 4; i++) p.HandLine(corners[i].x, corners[i].y, corners[(i + 1) % 4].x, corners[(i + 1) % 4].y, 5, new Color(ink.r, ink.g, ink.b, .8f), 40 + i);
+            Label("<b>" + (won ? "QUART TENU" : "CENTRALE PERDUE") + "</b>", cx, cy, 36, ink, Align.Center, 330, 1, won ? -5 : 7);
+            Stamp("APPUYER SUR PRÊT", "pour reprendre un quart.", Stamped, -1.5f, 50);
             Footer(false);
             CurrentText = won ? "VICTOIRE" : "EXPLOSION";
         }
@@ -252,23 +336,21 @@ namespace NuclearShift
         {
             var r = Round;
             int next = r.JournalRound + 2;
-            Header("ROUND " + (r.JournalRound + 1) + " TENU");
+            Chrome();
+            Header("ROUND " + (r.JournalRound + 1) + " TENU", "RELÈVE DES RÉGLAGES", "ROUND " + next + " / " + RepairRound.RoundsPerShift, -1);
             var p = painter;
-            p.RoundRect(PanelLeft, PanelTop, PanelRight - PanelLeft, PanelBottom - PanelTop, 20, Panel);
-            p.RoundRectOutline(PanelLeft, PanelTop, PanelRight - PanelLeft, PanelBottom - PanelTop, 20, 3, Accent);
-            // Trois pastilles : rounds tenus, round à venir.
             for (int i = 0; i < RepairRound.RoundsPerShift; i++)
             {
-                float cx = 256 + (i - 1) * 90;
-                if (i <= r.JournalRound) p.Circle(cx, 236, 30, Good);
-                else p.Ring(cx, 236, 28, 6, i == r.JournalRound + 1 ? Accent : Dim);
-                Label("<b>" + (i + 1) + "</b>", cx, 236, 26, i <= r.JournalRound ? Bg1 : Ink, Align.Center, 50);
+                float y = 200 + i * 58;
+                bool done = i <= r.JournalRound;
+                Check(48, y, done, OkInk, 60 + i * 3);
+                Label((done ? "<b>Round " + (i + 1) + "</b>" : "Round " + (i + 1)) + (done ? "  —  tenu" : ""), 76, y, 21, done ? Ink : Pencil, Align.Left, 360);
+                if (i == r.JournalRound + 1) p.HandCircle(124, y, 66, 22, 3, Marker, 70);
             }
-            Label("<b>ROUND " + next + " / " + RepairRound.RoundsPerShift + "</b>", 256, 320, 34, Accent, Align.Center, 440);
-            Label("Tous les réglages de référence changent.", 256, 372, 21, Ink, Align.Center, 440);
-            Label("Relire chaque fiche avant de corriger un outil.", 256, 410, 19, Dim, Align.Center, 440);
-            p.RoundRect(PanelLeft, ValueTop, PanelRight - PanelLeft, ValueBottom - ValueTop, 16, new Color(.05f, .12f, .16f));
-            Label("Pannes réparées : <b>" + r.Repaired + "</b>", 256, 531, 22, Good, Align.Center, 430);
+            Label("Tous les réglages de référence <b>changent</b>.", 40, 390, 19, Ink, Align.Left, 440);
+            p.Highlighter(36, 420, 330, 26, Highlight, 7);
+            Label("Relire chaque fiche avant de toucher un outil.", 40, 433, 17, Ink, Align.Left, 440);
+            Stamp("PANNES RÉPARÉES : " + r.Repaired, "", Stamped, 2.5f, 80);
             Footer(false);
             CurrentText = "ROUND " + next;
         }
@@ -276,12 +358,11 @@ namespace NuclearShift
         void DrawSheet()
         {
             var s = Reference;
-            Header(Titles[Page]);
-            var p = painter;
-            Label((Round != null && Round.Training ? "TUTORIEL" : "ROUND " + ((Round != null ? Round.JournalRound : 0) + 1) + "/" + RepairRound.RoundsPerShift + "  ·  RÉGLAGE DE RÉFÉRENCE") + "  ·  " + s.name + "  ·  " + (Page + 1) + " / " + PageCount,
-                256, 124, 14, Dim, Align.Center, 470);
-            p.RoundRect(PanelLeft, PanelTop, PanelRight - PanelLeft, PanelBottom - PanelTop, 20, Panel);
-            p.RoundRectOutline(PanelLeft, PanelTop, PanelRight - PanelLeft, PanelBottom - PanelTop, 20, 2, PanelLine);
+            Chrome();
+            string round = Round != null && Round.Training ? "TUTORIEL" : "ROUND " + ((Round != null ? Round.JournalRound : 0) + 1) + " / " + RepairRound.RoundsPerShift;
+            Header(Titles[Page], "FICHE " + s.name.Replace("FICHE", "").Trim() + "  ·  " + (Page + 1) + "/" + PageCount, round, Page);
+            Label("<i>Réglage de référence de l'outil</i>", 26, 158, 15, Pencil, Align.Left, 300);
+            CropMarks(24, 170, 488, 474);
             string value;
             switch (CurrentControl)
             {
@@ -291,10 +372,7 @@ namespace NuclearShift
                 case JournalControl.Sensors: value = DrawSensors(s); break;
                 default: value = DrawPressure(s); break;
             }
-            p.RoundRect(PanelLeft, ValueTop, PanelRight - PanelLeft, ValueBottom - ValueTop, 16, new Color(.05f, .16f, .11f));
-            p.RoundRectOutline(PanelLeft, ValueTop, PanelRight - PanelLeft, ValueBottom - ValueTop, 16, 2, Good * .8f);
-            Label("<b>" + value + "</b>", 256, 518, 30, Ink, Align.Center, 440);
-            Label(Gestures[Page], 256, 556, 15, Dim, Align.Center, 440);
+            Stamp(value, Gestures[Page], Stamped, Page % 2 == 0 ? 1.8f : -1.4f, 100 + Page * 7);
             Footer(true);
             CurrentText = Titles[Page] + "\n" + value;
         }
@@ -307,17 +385,26 @@ namespace NuclearShift
             {
                 float cx = 110 + i * 146;
                 bool up = s.pumpsUp[i];
-                p.RoundRect(cx - 46, 164, 92, 204, 14, Plate);
-                p.RoundRectOutline(cx - 46, 164, 92, 204, 14, 2, PanelLine);
-                p.RoundRect(cx - 8, 212, 16, 116, 8, Hole);
-                Label("HAUT", cx, 186, 14, up ? Good : Dim, Align.Center, 80);
-                Label("BAS", cx, 350, 14, up ? Dim : Good, Align.Center, 80);
-                float tipY = up ? 220 : 320;
-                p.Line(cx, 270, cx, tipY, 12, Metal);
-                p.Circle(cx, tipY, 16, up ? Good : Accent);
-                p.Circle(cx, 270, 11, new Color(.35f, .4f, .45f));
-                Label("<b>P" + (i + 1) + "</b>", cx, 400, 28, Ink, Align.Center, 120);
-                Label("<b>" + (up ? "HAUT" : "BAS") + "</b>", cx, 440, 22, up ? Good : Accent, Align.Center, 120);
+                // Platine vue de face : contour, vis, lumière de guidage.
+                p.RoundRectOutline(cx - 44, 182, 88, 196, 4, 2.5f, Ink);
+                foreach (float vx in new[] { cx - 32, cx + 32 })
+                    foreach (float vy in new[] { 194f, 366f })
+                    {
+                        p.Ring(vx, vy, 4, 1.5f, Ink);
+                        p.Line(vx - 3, vy, vx + 3, vy, 1.2f, Ink);
+                    }
+                p.RoundRectOutline(cx - 8, 224, 16, 112, 8, 2, Ink);
+                p.Hatch(cx - 6, 226, 12, 108, 5, 1, Faint);
+                Label(up ? "<b>HAUT</b>" : "HAUT", cx, 206, 14, up ? Ink : Pencil, Align.Center, 80);
+                Label(up ? "BAS" : "<b>BAS</b>", cx, 356, 14, up ? Pencil : Ink, Align.Center, 80);
+                float tipY = up ? 232 : 328;
+                p.Line(cx, 280, cx, tipY, 9, Ink);
+                p.Circle(cx, tipY, 13, Ink);
+                p.Ring(cx, 280, 10, 2.5f, Ink);
+                p.HandCircle(cx, tipY, 24, 24, 3, Marker, 11 + i);
+                p.Highlighter(cx - 34, (up ? 206 : 356) - 12, 68, 24, Highlight, i);
+                Label("<b>P" + (i + 1) + "</b>", cx, 408, 26, Ink, Align.Center, 120);
+                Label(up ? "haut" : "bas", cx, 442, 19, Marker, Align.Center, 120, 1, i % 2 == 0 ? 4 : -3);
                 parts[i] = "P" + (i + 1) + " " + (up ? "HAUT" : "BAS");
             }
             return string.Join("  ·  ", parts);
@@ -326,22 +413,29 @@ namespace NuclearShift
         string DrawLever(JournalState s)
         {
             var p = painter;
-            float x = 200, top = 184, bottom = 434;
-            p.RoundRect(x - 13, top - 14, 26, bottom - top + 28, 13, Hole);
+            float x = 196, top = 200, bottom = 430;
+            p.RoundRectOutline(x - 12, top - 14, 24, bottom - top + 28, 12, 2.5f, Ink);
+            p.Hatch(x - 10, top - 12, 20, bottom - top + 24, 6, 1, Faint);
             for (int notch = 1; notch <= 5; notch++)
             {
                 float y = Mathf.Lerp(bottom, top, (notch - 1) / 4f);
                 bool target = notch == s.leverNotch;
-                p.Line(x + 24, y, x + 62, y, target ? 6 : 3, target ? Good : Dim);
-                Label(target ? "<b>" + notch + "</b>" : notch.ToString(), x + 88, y, target ? 30 : 22, target ? Good : Dim, Align.Center, 40);
+                p.Line(x + 22, y, x + 56, y, target ? 4 : 2.5f, Ink);
+                Label(target ? "<b>" + notch + "</b>" : notch.ToString(), x + 80, y, target ? 28 : 21, target ? Ink : Pencil, Align.Center, 40);
+                if (target)
+                {
+                    p.HandCircle(x + 80, y, 22, 20, 3, Marker, 31);
+                    p.HandLine(x + 106, y, x + 150, y - 22, 2.5f, Marker, 33);
+                }
             }
             float handleY = Mathf.Lerp(bottom, top, (s.leverNotch - 1) / 4f);
-            p.Line(x - 66, handleY, x, handleY, 14, Metal);
-            p.RoundRect(x - 118, handleY - 22, 58, 44, 14, new Color(.85f, .2f, .12f));
-            p.Circle(x, handleY, 15, new Color(.35f, .4f, .45f));
-            p.Line(340, PanelTop + 30, 340, PanelBottom - 30, 2, PanelLine);
-            Label("CRAN", 414, 250, 22, Dim, Align.Center, 120);
-            Label("<b>" + s.leverNotch + "</b>", 414, 318, 84, Good, Align.Center, 120);
+            p.Line(x - 70, handleY, x, handleY, 10, Ink);
+            p.RoundRectOutline(x - 122, handleY - 20, 56, 40, 10, 2.5f, Ink);
+            p.Hatch(x - 120, handleY - 18, 52, 36, 6, 1.2f, new Color(Ink.r, Ink.g, Ink.b, .55f));
+            p.Ring(x, handleY, 12, 2.5f, Ink);
+            Label("cran", 410, 236, 22, Pencil, Align.Center, 120);
+            p.Highlighter(366, 268, 88, 92, Highlight, 32);
+            Label("<b>" + s.leverNotch + "</b>", 410, 312, 84, Ink, Align.Center, 120);
             return "LEVIER SUR LE CRAN " + s.leverNotch;
         }
 
@@ -349,19 +443,24 @@ namespace NuclearShift
         {
             var p = painter;
             var parts = new string[4];
-            p.RoundRect(44, 186, 424, 222, 16, new Color(.1f, .13f, .15f));
+            p.RoundRectOutline(44, 196, 424, 214, 6, 2.5f, Ink);
+            p.Hatch(46, 198, 420, 14, 6, 1, Faint);
             for (int slot = 0; slot < 4; slot++)
             {
                 float cx = 100 + slot * 104;
                 int color = System.Array.IndexOf(JournalState.FuseColors, s.fuseOrder[slot]);
-                var c = color >= 0 ? FuseColors[color] : Dim;
-                p.RoundRect(cx - 34, 202, 68, 190, 10, Hole);
-                p.RoundRect(cx - 21, 236, 42, 122, 12, c);
-                p.RoundRect(cx - 24, 222, 48, 22, 6, Metal);
-                p.RoundRect(cx - 24, 350, 48, 22, 6, Metal);
-                Label("<b>" + (slot + 1) + "</b>", cx, 166, 26, Ink, Align.Center, 90);
+                var c = color >= 0 ? FuseColors[color] : Pencil;
+                p.RoundRectOutline(cx - 33, 222, 66, 170, 6, 2, Ink);
+                p.RoundRect(cx - 19, 248, 38, 118, 8, c);
+                p.RoundRectOutline(cx - 19, 248, 38, 118, 8, 2, Ink);
+                p.RoundRectOutline(cx - 22, 234, 44, 18, 4, 2, Ink);
+                p.RoundRectOutline(cx - 22, 362, 44, 18, 4, 2, Ink);
+                // Bulle de repère, comme sur un plan d'ensemble.
+                p.Ring(cx, 174, 15, 2, Ink);
+                Label("<b>" + (slot + 1) + "</b>", cx, 174, 19, Ink, Align.Center, 40);
+                p.Line(cx, 189, cx, 222, 1.5f, Ink);
                 string name = s.fuseOrder[slot].ToUpperInvariant();
-                Label("<b>" + name + "</b>", cx, 438, 19, c, Align.Center, 100);
+                Label(name.ToLowerInvariant(), cx, 436, 20, Marker, Align.Center, 100, 1, slot % 2 == 0 ? 3 : -4);
                 parts[slot] = (slot + 1) + " " + name;
             }
             return string.Join("  ", parts);
@@ -375,23 +474,28 @@ namespace NuclearShift
             var parts = new string[3];
             for (int i = 0; i < 3; i++)
             {
-                float cx = 104 + i * 152, cy = 284, r = 52;
+                float cx = 104 + i * 152, cy = 292, r = 54;
                 int value = s.gaugeValues[i];
-                p.Circle(cx, cy, r + 14, Plate);
-                p.Circle(cx, cy, r + 6, new Color(.9f, .92f, .88f));
-                p.Arc(cx, cy, r - 6, 4, -120, 120, new Color(.55f, .6f, .62f));
+                p.Ring(cx, cy, r + 8, 3, Ink);
+                p.Ring(cx, cy, r + 2, 1.2f, Ink);
+                p.Arc(cx, cy, r - 10, 1.5f, -120, 120, Pencil);
                 for (int v = 0; v <= 80; v += JournalState.GaugeStep)
                 {
-                    var a = TabletPainter.Polar(cx, cy, r - 12, GaugeAngle(v));
-                    var b = TabletPainter.Polar(cx, cy, r + 2, GaugeAngle(v));
-                    p.Line(a.x, a.y, b.x, b.y, v == value ? 6 : 3, v == value ? new Color(.05f, .55f, .2f) : new Color(.2f, .22f, .25f));
+                    var a = TabletPainter.Polar(cx, cy, r - 14, GaugeAngle(v));
+                    var b = TabletPainter.Polar(cx, cy, r - 2, GaugeAngle(v));
+                    p.Line(a.x, a.y, b.x, b.y, v == value ? 4 : 2, Ink);
                 }
-                p.Needle(cx, cy, r - 8, GaugeAngle(value), new Color(.85f, .12f, .08f), 6);
-                Label("<b>" + (char)('A' + i) + "</b>", cx, 190, 28, Ink, Align.Center, 120);
-                Label("<b>" + value + "</b>", cx, 386, 40, Good, Align.Center, 130);
-                parts[i] = (char)('A' + i) + " " + value;
+                var tip = TabletPainter.Polar(cx, cy, r - 8, GaugeAngle(value));
+                p.Line(cx, cy, tip.x, tip.y, 5, Ink);
+                p.Circle(cx, cy, 8, Ink);
+                p.Circle(cx, cy, 3, PaperTone);
+                p.HandCircle(tip.x, tip.y, 13, 13, 2.6f, Marker, 41 + i);
+                Label("<b>" + (char)('A' + i) + "</b>", cx, 206, 26, Ink, Align.Center, 120);
+                p.Highlighter(cx - 34, 380, 68, 40, Highlight, 40 + i);
+                Label("<b>" + value + "</b>", cx, 400, 36, Ink, Align.Center, 130);
             }
-            Label("graduations : 0 · 20 · 40 · 60 · 80", 256, 446, 15, Dim, Align.Center, 440);
+            for (int i = 0; i < 3; i++) parts[i] = (char)('A' + i) + " " + s.gaugeValues[i];
+            Label("graduations : 0 · 20 · 40 · 60 · 80", 256, 452, 14, Pencil, Align.Center, 440);
             return string.Join("  ·  ", parts);
         }
 
@@ -400,32 +504,42 @@ namespace NuclearShift
         string DrawPressure(JournalState s)
         {
             var p = painter;
-            float cx = 256, cy = 322, r = 104;
-            p.Circle(cx, cy, r + 20, Plate);
-            p.Circle(cx, cy, r + 12, new Color(.06f, .09f, .11f));
-            p.Arc(cx, cy, r, 3, -120, 120, Dim);
+            float cx = 256, cy = 330, r = 100;
+            p.Ring(cx, cy, r + 16, 3, Ink);
+            p.Arc(cx, cy, r, 1.5f, -120, 120, Ink);
             for (int z = 0; z < 3; z++)
             {
                 float lo = RepairRound.PressureMin(z) * 20, hi = RepairRound.PressureMax(z) * 20;
                 bool target = z == s.pressureZone;
-                p.Arc(cx, cy, r - 14, target ? 22 : 12, BarAngle(lo), BarAngle(hi), target ? Good : new Color(.2f, .27f, .32f));
-                var mid = TabletPainter.Polar(cx, cy, r + 42, BarAngle((lo + hi) * .5f));
-                Label(target ? "<b>" + JournalState.PressureZoneNames[z] + "</b>" : JournalState.PressureZoneNames[z],
-                    mid.x, mid.y, target ? 18 : 13, target ? Good : Dim, Align.Center, 110);
+                if (target) p.Arc(cx, cy, r - 14, 22, BarAngle(lo), BarAngle(hi), Highlight);
+                p.Arc(cx, cy, r - 14, 1.5f, BarAngle(lo), BarAngle(hi), target ? Ink : Pencil);
+                foreach (float edge in new[] { lo, hi })
+                {
+                    var e0 = TabletPainter.Polar(cx, cy, r - 26, BarAngle(edge));
+                    var e1 = TabletPainter.Polar(cx, cy, r - 2, BarAngle(edge));
+                    p.Line(e0.x, e0.y, e1.x, e1.y, 1.5f, target ? Ink : Pencil);
+                }
+                var mid = TabletPainter.Polar(cx, cy, r + 40, BarAngle((lo + hi) * .5f));
+                string name = JournalState.PressureZoneNames[z].ToLowerInvariant();
+                Label(target ? "<b>" + name + "</b>" : name, mid.x, mid.y, target ? 19 : 14, target ? Marker : Pencil, Align.Center, 110, 1, target ? 4 : 0);
+                if (target) p.HandCircle(mid.x, mid.y, 50, 18, 2.6f, Marker, 51);
             }
             for (int bar = 0; bar <= 20; bar += 5)
             {
                 var a = TabletPainter.Polar(cx, cy, r + 2, BarAngle(bar));
-                var b = TabletPainter.Polar(cx, cy, r + 10, BarAngle(bar));
-                p.Line(a.x, a.y, b.x, b.y, 3, Ink);
+                var b = TabletPainter.Polar(cx, cy, r + 12, BarAngle(bar));
+                p.Line(a.x, a.y, b.x, b.y, 2.5f, Ink);
             }
-            var zero = TabletPainter.Polar(cx, cy, r - 30, BarAngle(0));
-            var twenty = TabletPainter.Polar(cx, cy, r - 30, BarAngle(20));
-            Label("0", zero.x, zero.y, 15, Dim, Align.Center, 40);
-            Label("20", twenty.x, twenty.y, 15, Dim, Align.Center, 40);
+            var zero = TabletPainter.Polar(cx, cy, r - 40, BarAngle(0));
+            var twenty = TabletPainter.Polar(cx, cy, r - 40, BarAngle(20));
+            Label("0", zero.x, zero.y, 15, Pencil, Align.Center, 40);
+            Label("20", twenty.x, twenty.y, 15, Pencil, Align.Center, 40);
             float center = RepairRound.PressureCenter(s.pressureZone) * 20;
-            p.Needle(cx, cy, r - 28, BarAngle(center), Ink, 7);
-            Label("bar", cx, cy + 46, 16, Dim, Align.Center, 80);
+            var tip = TabletPainter.Polar(cx, cy, r - 30, BarAngle(center));
+            p.Line(cx, cy, tip.x, tip.y, 6, Ink);
+            p.Circle(cx, cy, 10, Ink);
+            p.Circle(cx, cy, 4, PaperTone);
+            Label("bar", cx, cy + 44, 16, Pencil, Align.Center, 80);
             int low = Mathf.RoundToInt(RepairRound.PressureMin(s.pressureZone) * 20), high = Mathf.RoundToInt(RepairRound.PressureMax(s.pressureZone) * 20);
             return "ZONE " + s.PressureLabel + " · " + low + " à " + high + " bar";
         }
@@ -433,20 +547,30 @@ namespace NuclearShift
         void Footer(bool tabs)
         {
             var p = painter;
-            p.RoundRect(0, FooterTop, Width, Height - FooterTop, 0, Bar);
-            p.Line(0, FooterTop, Width, FooterTop, 2, Accent * .4f);
-            if (!tabs) return;
-            p.Circle(40, 638, 27, Panel);
-            p.Triangle(new Vector2(29, 638), new Vector2(50, 623), new Vector2(50, 653), Accent);
-            p.Circle(472, 638, 27, Panel);
-            p.Triangle(new Vector2(483, 638), new Vector2(462, 623), new Vector2(462, 653), Accent);
+            p.RoundRect(0, PaperBottom, Width, Height - PaperBottom, 0, ChromeTone);
+            p.Line(0, PaperBottom + 2, Width, PaperBottom + 2, 4, new Color(0, 0, 0, .3f));
+            if (!tabs)
+            {
+                Label("NUCLEAR SHIFT  ·  EXPLOITATION", 256, 641, 13, Dim, Align.Center, 400);
+                return;
+            }
+            foreach (var (x, dir) in new[] { (PreviousArrow.x, -1f), (NextArrow.x, 1f) })
+            {
+                p.Ring(x, 638, 22, 2.5f, Dim);
+                p.Triangle(new Vector2(x + dir * 9, 638), new Vector2(x - dir * 7, 627), new Vector2(x - dir * 7, 649), PaperTone);
+            }
+            // Intercalaires de classeur : l'onglet de la fiche ouverte prolonge la page.
             for (int i = 0; i < PageCount; i++)
             {
                 var rect = TabRect(i);
                 bool current = i == Page;
-                p.RoundRect(rect.x, rect.y, rect.width, rect.height, 10, current ? new Color(.12f, .3f, .4f) : Panel);
-                if (current) p.RoundRectOutline(rect.x, rect.y, rect.width, rect.height, 10, 2, Accent);
-                Label(current ? "<b>" + Tabs[i] + "</b>" : Tabs[i], rect.center.x, rect.center.y, 13, current ? Ink : Dim, Align.Center, rect.width - 6);
+                var tone = TabTones[i];
+                float top = current ? PaperBottom - 2 : rect.y + 2, bottom = current ? rect.yMax : rect.yMax - 6;
+                var body = current ? PaperTone : Color.Lerp(PaperTone, tone, .6f) * .82f;
+                p.RoundRect(rect.x, top, rect.width, bottom - top, 7, body);
+                if (current) p.RoundRect(rect.x, top, rect.width, 12, 0, PaperTone);
+                p.RoundRect(rect.x + 7, bottom - 9, rect.width - 14, 5, 2, tone);
+                Label(current ? "<b>" + Tabs[i] + "</b>" : Tabs[i], rect.center.x, (top + bottom) * .5f - 3, 13, Ink, Align.Center, rect.width - 6);
             }
         }
 
@@ -470,13 +594,15 @@ namespace NuclearShift
         {
             if (screen != null) return;
             if (screenRoot == null) return;
-            painter ??= new TabletPainter(Width, Height);
-            texture = new Texture2D(Width, Height, TextureFormat.RGBA32, true)
+            // Image calculée en double résolution : nette même tablette tenue près des yeux dans le casque.
+            painter ??= new TabletPainter(Width, Height, ScreenSupersample);
+            texture = new Texture2D(painter.W, painter.H, TextureFormat.RGBA32, true)
             {
                 name = "TabletScreen",
                 wrapMode = TextureWrapMode.Clamp,
                 filterMode = FilterMode.Trilinear,
-                anisoLevel = 4
+                anisoLevel = 8,
+                mipMapBias = -.5f
             };
             var shader = Shader.Find("Universal Render Pipeline/Unlit");
             material = new Material(shader != null ? shader : Shader.Find("Unlit/Texture")) { name = "TabletScreen" };
@@ -517,9 +643,9 @@ namespace NuclearShift
             canvasObject.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
 
             clockLabel = CreateLabel("Clock");
-            Place(clockLabel, "6:55:00", 24, 32, 28, Ink, Align.Left, 240, true);
+            Place(clockLabel, "6:55:00", 22, 27, 24, StatusText, Align.Left, 200, true);
             heatLabel = CreateLabel("CoreHeat");
-            Place(heatLabel, "", 488, 32, 26, Good, Align.Right, 220, true);
+            Place(heatLabel, "", 490, 27, 22, Good, Align.Right, 200, true);
         }
 
         enum Align { Left, Center, Right }
@@ -562,7 +688,8 @@ namespace NuclearShift
             label.text = text;
         }
 
-        void Label(string text, float x, float y, float size, Color color, Align align, float width, int lines = 1)
+        /// <param name="tilt">Inclinaison en degrés (sens anti-horaire) : tampon, annotation au feutre.</param>
+        void Label(string text, float x, float y, float size, Color color, Align align, float width, int lines = 1, float tilt = 0)
         {
             TextMeshProUGUI label;
             if (usedLabels < labels.Count) label = labels[usedLabels];
@@ -570,6 +697,7 @@ namespace NuclearShift
             usedLabels++;
             label.gameObject.SetActive(true);
             Place(label, text, x, y, size, color, align, width, false, lines);
+            label.rectTransform.localRotation = Quaternion.Euler(0, 0, tilt);
         }
 
         static void DestroyObject(Object o)

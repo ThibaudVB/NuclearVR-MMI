@@ -40,9 +40,22 @@ namespace NuclearShift
         public float idleEmission = .35f;
         public AudioSource beep;
 
+        [Tooltip("Volume d'un bip quand un seul gyrophare est en alerte (il baisse quand plusieurs bipent ensemble).")]
+        [Range(0, 1)] public float beepVolume = .8f;
+
+        /// <summary>Baisse des bips pendant une salve d'alarme (1 = normal), réglée par PlantAlarmEscalation.</summary>
+        public static float Duck = 1;
+
         MaterialPropertyBlock block;
-        float phase;
+        float phase, lastShared;
         bool wasAlerting;
+
+        static int AlertingCount()
+        {
+            int n = 0;
+            foreach (var b in All) if (b != null && b.alerting) n++;
+            return n;
+        }
 
         public static PlantToolBeacon For(RepairTask task)
         {
@@ -90,12 +103,13 @@ namespace NuclearShift
                 if (wasAlerting) { wasAlerting = false; Apply(0); }
                 return;
             }
-            if (!wasAlerting) { wasAlerting = true; phase = 0; Beep(); }
-            else
-            {
-                phase += Time.deltaTime / Mathf.Max(.1f, period);
-                if (phase >= 1) { phase -= Mathf.Floor(phase); Beep(); }
-            }
+            // Tous les gyrophares battent sur la même horloge : un seul bip commun au lieu de bips décalés
+            // qui s'empilent quand plusieurs outils sont en panne.
+            float shared = Mathf.Repeat(Time.time / Mathf.Max(.1f, period), 1);
+            if (!wasAlerting) { wasAlerting = true; lastShared = shared; }
+            else if (shared < lastShared) Beep();
+            lastShared = shared;
+            phase = shared;
             // Pulsation pleine et douce, au maximum pile sur le bip (cos² : 1 au bip, 0 à mi-période).
             float c = Mathf.Cos(phase * Mathf.PI);
             Apply(c * c);
@@ -103,7 +117,9 @@ namespace NuclearShift
 
         void Beep()
         {
-            if (beep != null && beep.clip != null) beep.PlayOneShot(beep.clip);
+            // Le total reste à peu près constant : chaque bip est plus doux quand plusieurs sonnent ensemble.
+            if (beep != null && beep.clip != null)
+                beep.PlayOneShot(beep.clip, beepVolume * Duck / Mathf.Sqrt(Mathf.Max(1, AlertingCount())));
         }
 
         void Apply(float level)

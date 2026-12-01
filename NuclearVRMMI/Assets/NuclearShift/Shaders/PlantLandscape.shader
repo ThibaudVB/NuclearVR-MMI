@@ -54,8 +54,21 @@ Shader "NuclearShift/Landscape"
                 float3 n = TransformObjectToWorldNormal(input.normalOS);
                 Light light = GetMainLight();
                 half3 lit = SampleSH(n) + light.color * saturate(dot(n, light.direction) * 0.75 + 0.25);
-                half blink = input.uv.y > 0 ? step(frac(_Time.y * 0.55 + input.uv.y), 0.3) : 1;
-                o.color = input.color.rgb * (lit * _Brightness + input.uv.x * blink * (1 - _PlantBlackout));
+                // uv.y : 0 = fixe ; ]0,2[ = feu rouge lent (phase) ; >= 2 = flash blanc à double éclat (avion).
+                half blink = 1;
+                if (input.uv.y >= 2)
+                {
+                    half f = frac(_Time.y * 0.75 + input.uv.y);
+                    blink = step(f, 0.035) + step(0.11, f) * step(f, 0.145);
+                }
+                else if (input.uv.y > 0)
+                {
+                    half f = frac(_Time.y * 0.55 + input.uv.y);
+                    blink = step(f, 0.3) * (0.35 + 0.65 * smoothstep(0.0, 0.08, f));
+                }
+                // Un feu clignotant éteint reste sombre (pas d'éclairage ambiant sur la lentille).
+                half litScale = input.uv.y > 0 ? 0.08 : 1;
+                o.color = input.color.rgb * (lit * _Brightness * litScale + input.uv.x * blink * (1 - _PlantBlackout));
                 o.positionCS = p.positionCS;
                 o.fog = ComputeFogFactor(p.positionCS.z);
                 return o;
