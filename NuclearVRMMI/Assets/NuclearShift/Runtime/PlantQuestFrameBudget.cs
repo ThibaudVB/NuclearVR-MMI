@@ -36,8 +36,11 @@ namespace NuclearShift
 
         readonly List<XRDisplaySubsystem> displays = new List<XRDisplaySubsystem>();
         XRDisplaySubsystem display;
-        float nextDisplaySearch, nextRefreshRequest;
+        float nextDisplaySearch;
+#if UNITY_ANDROID && !UNITY_EDITOR
+        float nextRefreshRequest; // demandes de 80 Hz (sur le casque seulement)
         int refreshRequests;
+#endif
 
         float overloadTime, spareTime, waitBeforeChange; // pour décider de changer de cran
         float reportTime, reportElapsed;                 // petit rapport toutes les 10 s
@@ -80,8 +83,10 @@ namespace NuclearShift
         {
             if (paused) return;
             // Retour dans le jeu : on recommence les mesures à zéro.
+#if UNITY_ANDROID && !UNITY_EDITOR
             refreshRequests = 0;
             nextRefreshRequest = 0;
+#endif
             nextDisplaySearch = 0;
             overloadTime = 0;
             spareTime = 0;

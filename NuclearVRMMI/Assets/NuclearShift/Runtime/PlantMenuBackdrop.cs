@@ -19,7 +19,7 @@ namespace NuclearShift
         [Tooltip("Luminosité de l'image (les plans de nuit sont sombres).")]
         public float brightness = 1.35f;
         [Tooltip("Distance de l'écran derrière la fenêtre du menu (m) et largeur de l'écran (m).")]
-        public float depth = .55f, width = 2.3f;
+        public float depth = .06f, width = 1.6f;
 
         struct Shot
         {
@@ -52,6 +52,23 @@ namespace NuclearShift
             BuildShots();
             BuildCamera();
             BuildScreen();
+            SeeThroughWindow();
+        }
+
+        // Le fond de la fenêtre du menu devient translucide : on voit les plans animés à travers.
+        // (Les boutons, eux, restent opaques et lisibles.)
+        void SeeThroughWindow()
+        {
+            Vector2 windowSize = menu.window.rect.size;
+            float windowArea = windowSize.x * windowSize.y;
+            foreach (var image in menu.window.GetComponentsInChildren<UnityEngine.UI.Image>(true))
+            {
+                // Seulement les grands fonds (au moins la moitié de la fenêtre), pas les boutons.
+                Vector2 size = image.rectTransform.rect.size;
+                if (size.x * size.y < windowArea * .5f) continue;
+                // On passe par le CanvasRenderer : la couleur de l'Image, elle, est remise par PlantMenuControl.
+                image.canvasRenderer.SetAlpha(.45f);
+            }
         }
 
         void BuildShots()
@@ -162,8 +179,9 @@ namespace NuclearShift
             var label = new GameObject("MenuBackdropCaption");
             label.layer = go.layer;
             label.transform.SetParent(window, false);
-            label.transform.localPosition = new Vector3(-width * .5f / s + .06f / s, -width * 9 / 32 / s + .07f / s, (depth - .01f) / s);
-            label.transform.localScale = Vector3.one * (.01f / s);
+            float k = width / 2.3f; // le titre suit la taille de l'écran
+            label.transform.localPosition = new Vector3(-width * .5f / s + .06f * k / s, -width * 9 / 32 / s + .07f * k / s, (depth - .005f) / s);
+            label.transform.localScale = Vector3.one * (.01f * k / s);
             caption = label.AddComponent<TextMeshPro>();
             if (menu.game != null && menu.game.clock != null) caption.font = menu.game.clock.font;
             caption.fontSize = 46;

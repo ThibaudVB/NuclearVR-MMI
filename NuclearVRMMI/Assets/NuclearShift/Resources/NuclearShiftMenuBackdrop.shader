@@ -12,7 +12,7 @@ Shader "NuclearShift/MenuBackdrop"
     {
         Tags { "Queue" = "Transparent-10" "RenderType" = "Transparent" "IgnoreProjector" = "True" }
         ZTest Always
-        ZWrite Off
+        ZWrite On // les textes de la salle (plus loin) ne repassent pas par-dessus
         Cull Off
 
         Pass
